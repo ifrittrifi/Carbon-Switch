@@ -206,6 +206,37 @@ int main(int argc, char **argv) {
         else if (!sisa) sisa = 13;
         const bool ambil = !nama.empty() && --sisa == 0;
         dilukis++;
+        if (ambil && getenv("SIM_DAFTAR")) {   // daftar perintah gambar frame potret; SIM_HENTI=n: lihat di bawah
+            int k = 0;
+            for (const GxPerintah &p : fr.perintah) {
+                if (p.jenis == GX_GAMBAR) {
+                    std::string t;
+                    for (const GxBind &b : p.ikat) if (b.salinan) t += " S" + std::to_string(b.salinan); else if (b.tex) { char q[40]; snprintf(q, sizeof q, " %dx%d/%u", b.tex->w, b.tex->h, b.tex->format); t += q; }
+                    printf("  %d gambar pipa=%u n=%u gunting=%d,%d,%d,%d campur=%X dalam=%X%s\n", k, p.pipa, p.jumlah, p.gunting[0], p.gunting[1], p.gunting[2], p.gunting[3], fr.pipa[p.pipa].campur, fr.pipa[p.pipa].dalam, t.c_str());
+                } else printf("  %d %s kunci=%u format=%u asal=%d,%d,%d,%d ke %dx%d warna=%08X bagian=%u\n", k, p.jenis == GX_SALIN ? "SALIN" : p.jenis == GX_HAPUS ? "HAPUS" : "TAMPIL", p.kunci, p.format, p.asal[0], p.asal[1], p.asal[2], p.asal[3], p.w, p.h, p.warna, p.bagian);
+                k++;
+            }
+            if (const char *h = getenv("SIM_REG")) {   // isi blok register gambar ke-n (n,n,...)
+                for (const char *q = h; q; q = strchr(q, ',') ? strchr(q, ',') + 1 : nullptr) {
+                    const GxPerintah &p = fr.perintah[atoi(q)];
+                    printf("REG %d pipa=%u indeks=%u jumlah=%u tekstur:", atoi(q), p.pipa, p.indeks, p.jumlah);
+                    for (const GxBind &b : p.ikat) printf(" %llu/%u/%08X", b.tex ? (unsigned long long)b.tex->id : 0, b.salinan, b.sampler);
+                    printf("\n  spek:"); for (int i = 0; i < GX_SPEK; i++) printf(" %x", fr.pipa[p.pipa].spek[i]);
+                    printf("\n  xf:"); for (int i = 0; i < 64; i++) printf(" %08x", ((const uint32_t *)(fr.reg.data() + p.xf))[i]);
+                    printf("\n  tev:"); for (int i = 0; i < 64; i++) printf(" %08x", ((const uint32_t *)(fr.reg.data() + p.tev))[i]);
+                    printf("\n  vertex:"); for (uint32_t i = 0; i < fr.pipa[p.pipa].stride; i++) printf(" %08x", ((const uint32_t *)(fr.vertex.data() + p.vertex))[i]);
+                    printf("\n");
+                }
+            }
+            if (const char *h = getenv("SIM_HENTI"))   // potret tambahan dengan n perintah pertama saja (n,n,...), dari frame yang sama
+                for (const char *q = h; q; q = strchr(q, ',') ? strchr(q, ',') + 1 : nullptr) {
+                    GxFrame b = fr;
+                    b.perintah.resize(std::min<size_t>(atoi(q), fr.perintah.size()));
+                    for (const GxPerintah &p : fr.perintah) if (p.jenis == GX_TAMPIL) { b.perintah.push_back(p); break; }
+                    layar_gambar(&b, nullptr);
+                    layar_gambar(&b, nfs_path(("henti" + std::to_string(atoi(q)) + ".ppm").c_str()).c_str());
+                }
+        }
         const bool ok = gambar && layar_gambar(&fr, ambil ? nfs_path(nama.c_str()).c_str() : nullptr);
         if (ambil) {
             size_t n = 0;

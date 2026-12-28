@@ -344,6 +344,11 @@ void susun_pipa(GxPipe &p, uint32_t vfmt, uint32_t stride) {
     if (cm >> 11 & 1) p.campur = 1 | 1 << 7;
     else if (cm & 1) p.campur = 1 | (cm >> 8 & 7) << 1 | (cm >> 5 & 7) << 4;
     else if ((cm & 2) && (cm >> 12 & 15) == 5) tulis = false;   // operasi logika "biarkan"
+    if (!alfa_efb && (p.campur & 129) == 1) {          // tanpa alfa di EFB, faktor "alfa tujuan" bernilai 1 (dan kebalikannya 0)
+        uint32_t a = p.campur >> 1 & 7, b = p.campur >> 4 & 7;
+        if (a >= 6) a = a == 6; if (b >= 6) b = b == 6;
+        p.campur = 1 | a << 1 | b << 4;
+    }
     p.campur |= uint32_t(tulis) << 8 | uint32_t(alfa_efb && (cm >> 4 & 1)) << 9;
     const uint32_t zm = bpreg[0x40];
     if (zm & 1) p.dalam = zm & 31;
@@ -805,6 +810,8 @@ void salin_efb(uint32_t data) {
         d.jenis = GX_SALIN;
         d.kunci = (addr >> 5) + 1;
         d.format = format | (data >> 15 & 1) << 4 | uint32_t((bpreg[0x43] & 7) == 3) << 5;
+        // EFB tanpa alfa (bukan RGBA6): alfa salinannya terbaca 1, sama dengan salinan RGB (format 4 di shader salin)
+        if ((bpreg[0x43] & 7) != 1 && (d.format == 5 || d.format == 6)) d.format = 4;
         d.w = int16_t(d.asal[2] >> separuh);
         d.h = int16_t(d.asal[3] >> separuh);
         if (d.w < 1) d.w = 1;
