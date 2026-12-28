@@ -82,7 +82,7 @@ class Kemas:
         nama = nama.encode()
         r = struct.pack("<I", len(nama)) + nama + struct.pack("<QI", a, len(d)) + d
         x = self.c.compress(r); self.b += x
-        self.tunda = 0 if len(x) > 65536 else self.tunda + len(r)
+        self.tunda = min(self.tunda + len(r), 4 << 20)   # LZMA2 menahan paling banyak satu keping (2 MB) dan jendela pencarian
 
 
 ZDIR = open(F + "ZDIR.BIN", "rb").read() if os.path.exists(F + "ZDIR.BIN") else sys.exit("GAGAL: " + F + "ZDIR.BIN tidak ada, jalankan ambil_data.sh dulu")
