@@ -82,6 +82,10 @@ static void ios_seek_async(CpuContext *c) {
     ios_log("seek_async", fd, off);
     ios_done(c, cb, 0, data);
 }
+static void ios_seek(CpuContext *c) {   // versi sinkron: dipakai NANDSafeOpen saat menyimpan
+    const uint32_t fd = c->gpr[3];
+    c->gpr[3] = nand_is_file(fd) ? static_cast<uint32_t>(nand_seek(fd, static_cast<int32_t>(c->gpr[4]), c->gpr[5])) : 0;
+}
 static int32_t ios_nand_ioctl(uint32_t fd, uint32_t cmd, uint32_t in, uint32_t out) {
     if (nand_is_file(fd)) return cmd == 11 ? nand_file_stats(fd, out) : NAND_INVALID;
     return fd < g_fds.size() && g_fds[fd] == "/dev/fs" ? nand_fs_ioctl(cmd, in, out) : NAND_LAIN;

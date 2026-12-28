@@ -73,7 +73,7 @@ extern "C" int host_audio_level(void) {
 
 // ---- data uji berlubang: files/<nama>.ada berisi rentang (awal akhir) yang sudah dikirim (tools/susun_uji.py) ----
 static std::string g_files;
-void sim_baca(const char *path, uint32_t at, uint32_t len) {
+uint32_t sim_baca(const char *path, uint32_t at, uint32_t len) {
     static std::map<std::string, std::vector<std::pair<uint64_t, uint64_t>>> ada;
     if (!ada.count(path)) {
         auto &a = ada[path];
@@ -86,9 +86,23 @@ void sim_baca(const char *path, uint32_t at, uint32_t len) {
     bool ok = false;
     for (const auto &r : ada[path]) if (r.first <= at && uint64_t(at) + len <= r.second) { ok = true; break; }
     host_log("[dvd] baca %s offset=0x%X len=0x%X%s", path, at, len, ok ? "" : " KURANG");
-    if (ok) return;
+    if (ok) return at;
     static FILE *k = fopen(nfs_path("kurang.txt").c_str(), "a");
     if (k) { fprintf(k, "%s %u %u\n", path, at, len); fflush(k); }
+    // SIM_GANTI: berkas berisi "path awal akhir sumber": bagian yang belum dikirim dibaca dari aliran lain yang ada
+    struct Ganti { std::string p; uint32_t a, b, s, dasar, nanti; };
+    static std::vector<Ganti> ganti = [] {
+        std::vector<Ganti> g; char q[200]; unsigned a, b, s;
+        if (const char *n = getenv("SIM_GANTI")) if (FILE *f = fopen(n, "r")) { while (fscanf(f, "%199s %u %u %u", q, &a, &b, &s) == 4) g.push_back({q, a, b, s, 0, 0}); fclose(f); }
+        return g;
+    }();
+    for (Ganti &g : ganti) if (g.p == path && at >= g.a && at < g.b) {
+        if (at != g.nanti) g.dasar = at;
+        g.nanti = at + len;
+        host_log("[dvd] diganti aliran lain, +0x%X", at - g.dasar);
+        return g.s + (at - g.dasar);
+    }
+    return at;
 }
 
 void profil_mulai(); void profil_tulis();   // profil_sim.cpp
@@ -148,6 +162,7 @@ static void *skrip_thread(void *path) {
                 if (beres) break;
             }
         } else if (strstr(b, "dump")) { dump_mem(); host_log("[skrip] dump"); }
+        else if (sscanf(b, " ai %ld", &a) == 1) { extern int g_simAi; g_simAi = int(a); }
         else if (!strncmp(b, "jeda", 4)) jeda();
         else if (sscanf(b, " tunggu %99[^\n]", w) == 1) { strcpy(g_nanti, w); g_muncul = false; for (int i = 0; i < 3000 && !g_muncul; i++) ms(20); g_nanti[0] = 0; }
         else if (strstr(b, "quit")) { g_done = 1; break; }

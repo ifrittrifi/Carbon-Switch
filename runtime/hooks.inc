@@ -25,6 +25,21 @@ extern "C" void __wrap_func_80298A18(CpuContext *c) {
     host_log("[buka] %s%s", n.c_str(), c->gpr[3] == 0xFFFFFFFFu ? " (tidak ada)" : "");
 }
 #endif
+#ifndef __SWITCH__   // simulasi: perintah skrip "ai 1" membuat AI bawaan game menyetir mobil pemain (AIVehicleHuman::SetAiControl)
+int g_simAi;
+ASLI(80039490)
+extern "C" void func_8003B6CC(CpuContext *);
+extern "C" void __wrap_func_80039490(CpuContext *c) {
+    const uint32_t ini = c->gpr[3];
+    if (MemoryInline::Read8Slow(ini + 664) != uint32_t(g_simAi)) {
+        const double f1 = c->fpr[1].d;
+        c->gpr[4] = g_simAi; func_8003B6CC(c);
+        c->gpr[3] = ini; c->fpr[1].d = f1;
+        host_log("[sim] AI menyetir mobil pemain: %d", g_simAi);
+    }
+    __real_func_80039490(c);
+}
+#endif
 #ifndef __SWITCH__   // simulasi: pemetaan kontroler yang dibaca game (InputMapping), untuk menyusun pad.inc
 ASLI(8028A2B8)
 extern "C" void __wrap_func_8028A2B8(CpuContext *c) { __real_func_8028A2B8(c); if (getenv("SIM_PETA")) host_log("[peta] aksi %s", c->gpr[3] ? guest_str(c->gpr[3]).c_str() : "-"); }
@@ -84,6 +99,7 @@ SKIP(804F98AC, "IOS_ReadAsync", ios_rw(c, true, false))
 SKIP(804F99AC, "IOS_Read", ios_rw(c, false, false))
 SKIP(804F9AB4, "IOS_WriteAsync", ios_rw(c, true, true))
 SKIP(804F9BB4, "IOS_Write", ios_rw(c, false, true))
+SKIP(804F9D9C, "IOS_Seek", ios_seek(c))
 SKIP(804F9CBC, "IOS_SeekAsync", ios_seek_async(c))
 // Wii Remote: Bluetooth tidak ada; Wii Remote + Nunchuk selalu terpasang di kanal 1 (pad.inc)
 SKIP(805173DC, "WUDInit", c->gpr[3] = 0)

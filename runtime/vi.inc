@@ -21,8 +21,8 @@ static void retrace(CpuContext *c) {
     if (MemoryInline::Read32Slow(kFlushFlag)) MemoryInline::Write32Slow(kCurrBufAddr, MemoryInline::Read32Slow(kNextBufAddr));
     MemoryInline::Write32Slow(kFlushFlag, 0);
 #ifndef __SWITCH__   // hanya simulasi: di Switch rincian berkala ini membengkakkan log dan menambah tulisan ke SD
-    // tiap 5 detik (maksimal 2 menit): di mana tiap thread menunggu
-    if (g_retrace % 300 == 0 && g_retrace <= 7200) thread_report(c->gpr[1]);
+    // tiap 5 detik: di mana tiap thread menunggu
+    if (g_retrace % 300 == 0) thread_report(c->gpr[1]);
 #endif
     ios_reply(c, MemoryInline::Read32Slow(kPreRetrace), count, 0);   // callback pre-retrace
     ios_reply(c, MemoryInline::Read32Slow(kPostRetrace), count, 0);   // callback post-retrace

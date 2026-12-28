@@ -1,5 +1,5 @@
 #ifndef __SWITCH__
-void sim_baca(const char *path, uint32_t at, uint32_t n);   // sim/host.cpp
+uint32_t sim_baca(const char *path, uint32_t at, uint32_t n);   // sim/host.cpp
 #endif
 // Pembacaan disc: FST asli (fst.bin) dimuat ke memori guest agar DVDOpen bawaan game bekerja,
 // lalu DVDRead* dilayani dari folder game/ di SD. Disertakan dari guest.cpp.
@@ -50,7 +50,7 @@ static uint32_t dvd_read(uint32_t info, uint32_t dst, uint32_t len, uint32_t off
     for (const DiscFile &e : g_disc) {
         if (e.start != start) continue;
 #ifndef __SWITCH__
-        sim_baca(e.path.c_str(), offset, len);   // hanya simulasi: catat bagian data yang belum dikirim
+        offset = sim_baca(e.path.c_str(), offset, len);   // hanya simulasi: catat bagian data yang belum dikirim
 #endif
         // file dibiarkan terbuka: membuka ulang di SD lambat, dan musik membaca potongan terus-menerus
         static std::vector<std::pair<uint32_t, FILE *>> open;
