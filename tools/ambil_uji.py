@@ -3,7 +3,9 @@
 
   python ambil_uji.py                    tahap 1: daftar arsip, berkas boot dan menu, lalu berkas-berkas terkecil
   python ambil_uji.py 2                  tahap 2: garasi (STREAML5RB), suara, peta kota, berkas di bawah 1,1 MB
+  python ambil_uji.py 3                  tahap 3: kota (STREAML5RA), bodi semua mobil, vinil
   python ambil_uji.py N 12,40-45,900     tahap N: berkas dengan nomor itu di ZDIR.BIN, utuh
+  python ambil_uji.py N 816:0:4M         hanya sebagian: nomor:awal:panjang (K dan M boleh)
 
 Tiap zip paling besar 28 MB (batas unggah chat). Isinya bagian.xz: berulang
 {panjang nama u32, nama, offset u64, panjang u32, isi}; dibuka tools/susun_uji.py.
@@ -42,6 +44,11 @@ TAHAP = {"2": """
 077,1089,1095,1097,1099,1106,1116,1120-1121,1125-1127,1132,1137,1143,1145-1146,1176,1180,1188,1194,1196,1211-1
 213,1216,1218,1223,1225-1226,1233-1234,1236,1240,1247,1250,1252,1257,1263,1265,1267,1274,1282,1287,1289,1293-1
 294,1297,1301-1303,1305-1308,1317,1319-1321,1334,1336-1337,1344,1349,257
+""", "3": """
+408,79,133,12,42,216,816:0:4M,256,
+26,52-53,105,141,143,170,260,263,294,299,315,322,333,431,447,470,477,525,531,550,556,561,572,667,740,808,823,828,915,966,982,984,
+1004,1009,1043,1047,1057,1068,1097,1108,1111,1124,1128,1131,1135,1159,1168,1182,1194,1197,1256,1258,1286,1322,1337,
+106,127,340,410,864,872,934,1146
 """}
 
 
@@ -82,10 +89,11 @@ ZDIR = open(F + "ZDIR.BIN", "rb").read() if os.path.exists(F + "ZDIR.BIN") else 
 ISI = [struct.unpack_from("<6I", ZDIR, i) for i in range(0, len(ZDIR) // 24 * 24, 24)]
 
 
-def satu(k, i, maks=0):
-    """tulis berkas nomor i; False bila sudah melewati maks zip"""
+def satu(k, i, maks=0, dari=0, panjang=0):
+    """tulis berkas nomor i (atau sebagian); False bila sudah melewati maks zip"""
     _, arsip, sektor, _, ukuran, _ = ISI[i]
     awal, z = sektor * SEKTOR, (ukuran + SEKTOR - 1) // SEKTOR * SEKTOR
+    if panjang: awal, z = awal + dari, min(panjang, z - dari)
     with open(f"{F}ZZDATA{arsip}.BIN", "rb") as f:
         f.seek(awal)
         for o in range(0, z, KEPING):
@@ -115,9 +123,14 @@ def tahap1():
     k.tutup(); return k
 
 
+def angka(s): return int(s[:-1]) << {"K": 10, "M": 20}[s[-1]] if s[-1] in "KM" else int(s)
+
+
 def tahap(n, daftar):
     k = Kemas(n)
     for r in "".join(",".join(daftar).split()).split(","):
+        if ":" in r:
+            i, a, m = r.split(":"); satu(k, int(i), 0, angka(a), angka(m)); continue
         i, _, j = r.partition("-")
         for q in range(int(i), int(j or i) + 1): satu(k, q)
     k.tutup(); return k
