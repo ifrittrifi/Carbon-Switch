@@ -50,6 +50,9 @@ SKIP(8016E5F4, "eWaitDrawDone", gx_selesai_tunggu(c))
 SKIP(80501C44, "__OSInitAudioSystem", (void)0)
 SKIP(8045FBAC, "__AI_SRC_INIT", (void)0)
 SKIP(80461C30, "__AXOutInitDSP", (void)0)
+// Mesin suara dimulai ulang saat masuk ke kota: aslinya tidur sampai DSP melapor berhenti. Di sini cukup hentikan pencampuran;
+// __AXOutInit berikutnya menyalakan lagi __AXOutDspReady.
+SKIP(80461F10, "__AXOutQuit", (MemoryInline::Write32Slow(0x806FB38C, 0), MemoryInline::Write32Slow(kAXSiap, 0)))
 extern "C" void __wrap_func_8045F868(CpuContext *c) { g_aiAlamat = c->gpr[3] & 0x3FFFFFFF; g_aiPanjang = c->gpr[4]; }   // AIInitDMA
 // IOS
 SKIP(804F9624, "IOS_Open", c->gpr[3] = ios_open_path(c->gpr[3]))
