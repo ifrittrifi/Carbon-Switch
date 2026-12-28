@@ -37,6 +37,9 @@ static void alarm_tick(CpuContext *c) {
             sisip->rawCpuInvoker(c);
             *c = saved;
         }
-        ios_reply(c, handler, a, rd(0x800000D4u));   // handler(alarm, konteks)
+        // handler(alarm, konteks): alarm kontroler menelusuri tumpukan dari r1 konteks yang disela
+        const uint32_t konteks = rd(0x800000D4u);
+        if (guest_ptr(konteks, 8)) wr(konteks + 4, c->gpr[1]);
+        ios_reply(c, handler, a, konteks);
     }
 }

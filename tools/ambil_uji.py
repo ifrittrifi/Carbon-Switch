@@ -2,6 +2,7 @@
 """Dijalankan di Termux. Mengemas data game untuk simulasi menjadi zip di folder Download, untuk dikirim lewat chat.
 
   python ambil_uji.py                    tahap 1: daftar arsip, berkas boot dan menu, lalu berkas-berkas terkecil
+  python ambil_uji.py 2                  tahap 2: garasi (STREAML5RB), suara, peta kota, berkas di bawah 1,1 MB
   python ambil_uji.py N 12,40-45,900     tahap N: berkas dengan nomor itu di ZDIR.BIN, utuh
 
 Tiap zip paling besar 28 MB (batas unggah chat). Isinya bagian.xz: berulang
@@ -28,6 +29,20 @@ CARS\WHEELS\GEOMETRY.BIN CARS\WHEELS\TEXTURES.BIN CARS\BRAKES\GEOMETRY.BIN CARS\
 CARS\EXHAUST\TEXTURES.BIN CARS\PLATES\GEOMETRY.BIN CARS\PLATES\TEXTURES.BIN CARS\SPOILER\GEOMETRY.BIN CARS\SPOILER\TEXTURES.BIN
 GLOBAL\INGAMEA.BUN GLOBAL\INGAMEB.LZC GLOBAL\INGAMEB.BUN GLOBAL\HUDTEXRACE.BIN TRACKS\L5RB.BUN TRACKS\HOTPOSITIONL5RB.HOT
 """.split()
+
+# tahap yang daftarnya sudah tetap
+TAHAP = {"2": """
+788,407,980,1325,46,600,1260,215,1208,1,8-9,30,35,38,41,57,59-60,68,70-71,76,89,92,94,101,103,106,108,112,114,
+125-127,130,142,149,155-156,160,171-172,175,180,185,192,202,210-211,213,217,229,231-233,235,243,266,271,273-27
+4,281,284,292-293,309-310,314,325-326,331,337,340-341,346,350-351,358,361-363,372,374,376,382,384,386,388-389,
+392,402,404,406,411-414,416,419,433,449,456-458,480-482,484,494,496-497,501,503,505-507,520,522,535,537-539,54
+2-543,548,552,554,558,566-567,574,578-579,581-582,591-593,598,606,612,616,625,653,657,680-681,690,698,714,733,
+738-739,764-769,791,795,812,826,840,843,849,851,860-862,864,872,886-889,903,906,912,919,928,934,942-943,953,95
+9,964,966,970-971,978,981,985,991,1003,1008,1013,1019,1021,1025,1038,1040,1043,1050,1057,1060,1069,1072,1075,1
+077,1089,1095,1097,1099,1106,1116,1120-1121,1125-1127,1132,1137,1143,1145-1146,1176,1180,1188,1194,1196,1211-1
+213,1216,1218,1223,1225-1226,1233-1234,1236,1240,1247,1250,1252,1257,1263,1265,1267,1274,1282,1287,1289,1293-1
+294,1297,1301-1303,1305-1308,1317,1319-1321,1334,1336-1337,1344,1349,257
+"""}
 
 
 def hash_nama(s):
@@ -102,12 +117,13 @@ def tahap1():
 
 def tahap(n, daftar):
     k = Kemas(n)
-    for r in ",".join(daftar).split(","):
+    for r in "".join(",".join(daftar).split()).split(","):
         i, _, j = r.partition("-")
         for q in range(int(i), int(j or i) + 1): satu(k, q)
     k.tutup(); return k
 
 
 if __name__ == "__main__":
-    k = tahap(sys.argv[1], sys.argv[2:]) if len(sys.argv) > 2 else tahap1()
+    a = sys.argv[1:]
+    k = tahap(a[0], a[1:]) if len(a) > 1 else tahap(a[0], [TAHAP[a[0]]]) if a and a[0] in TAHAP else tahap1()
     print("SELESAI. Kirim", len(k.hasil), "file Carbon-uji dari folder Download ke chat")

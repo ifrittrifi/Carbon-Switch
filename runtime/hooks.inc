@@ -15,6 +15,14 @@ ASLI(80513534)
 extern "C" void __wrap_func_80513534(CpuContext *c) { sela(c); __real_func_80513534(c); }   // VIGetRetraceCount: eWaitRetrace berputar di sini
 // disc
 SKIP(80497788, "DVDReadAsyncPrio", dvd_read_async(c))
+#ifndef __SWITCH__   // simulasi: nama berkas di dalam arsip ZZDATA (DisculatorDriver::Open)
+ASLI(80298A18)
+extern "C" void __wrap_func_80298A18(CpuContext *c) {
+    const std::string n = guest_str(c->gpr[4]);
+    __real_func_80298A18(c);
+    host_log("[buka] %s%s", n.c_str(), c->gpr[3] == 0xFFFFFFFFu ? " (tidak ada)" : "");
+}
+#endif
 SKIP(8049B4A4, "DVDGetDriveStatus", c->gpr[3] = 0)
 SKIP(8049B8E8, "DVDCancel", ([](CpuContext *x) { while (dvd_deliver(x)) {} x->gpr[3] = 0; }(c)))
 // setelan konsol: layar 16:9
