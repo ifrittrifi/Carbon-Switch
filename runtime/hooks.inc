@@ -1,0 +1,85 @@
+// Fungsi SDK dan game yang diganti atau dicatat (lewat -Wl,--wrap). Nama dan alamat dari carbon-simbol.txt.
+#define ASLI(addr) extern "C" void __real_func_##addr(CpuContext *);
+TRACE(80500964, "OSExceptionInit")
+TRACE(80505F14, "__OSInterruptInit")
+TRACE(80508618, "__OSThreadInit")
+// perpindahan thread (threads.inc)
+ASLI(80508E80)
+SKIP(80508E80, "OSCreateThread", (thread_forget(c->gpr[3]), __real_func_80508E80(c)))
+extern "C" void __wrap_func_8050258C(CpuContext *c) { thread_save_context(c); }
+extern "C" void __wrap_func_8050260C(CpuContext *c) { thread_load_context(c); }
+// tempat menyela thread yang berputar tanpa tidur (vi.inc)
+ASLI(80505ECC)
+extern "C" void __wrap_func_80505ECC(CpuContext *c) { __real_func_80505ECC(c); sela(c); }   // OSRestoreInterrupts
+ASLI(80513534)
+extern "C" void __wrap_func_80513534(CpuContext *c) { sela(c); __real_func_80513534(c); }   // VIGetRetraceCount: eWaitRetrace berputar di sini
+// disc
+SKIP(80497788, "DVDReadAsyncPrio", dvd_read_async(c))
+SKIP(8049B4A4, "DVDGetDriveStatus", c->gpr[3] = 0)
+SKIP(8049B8E8, "DVDCancel", ([](CpuContext *x) { while (dvd_deliver(x)) {} x->gpr[3] = 0; }(c)))
+// setelan konsol: layar 16:9
+SKIP(8050E2E4, "SCGetAspectRatio", c->gpr[3] = 1)
+// grafis
+TRACE(804A1C9C, "GXInit")
+ASLI(804A56F4)
+SKIP(804A56F4, "GXCopyDisp", (__real_func_804A56F4(c), gx_flush()))
+ASLI(804A4644)
+SKIP(804A4644, "GXSetDrawDone", (__real_func_804A4644(c), gx_selesai_pasang()))
+ASLI(804A4584)
+SKIP(804A4584, "GXSetDrawSync", (gx_token_tulis(c->gpr[3] & 0xFFFF), __real_func_804A4584(c)))
+SKIP(804A4638, "GXReadDrawSync", c->gpr[3] = gx_token_baca())
+// display list yang direkam game sendiri (kabut cakrawala, bola pantulan)
+static uint32_t g_dlKe, g_dlMuat;
+ASLI(804A7C20)
+SKIP(804A7C20, "GXBeginDisplayList", (g_dlKe = c->gpr[3], g_dlMuat = c->gpr[4], __real_func_804A7C20(c), gx_rekam_mulai()))
+ASLI(804A7CD0)
+SKIP(804A7CD0, "GXEndDisplayList", ([](CpuContext *x) { const uint32_t n = gx_rekam_selesai(g_dlKe, g_dlMuat); __real_func_804A7CD0(x); x->gpr[3] = n; }(c)))
+// akhir frame: aslinya berputar membaca penanda yang diisi interupsi GPU (gxsync.inc)
+SKIP(8016E5F4, "eWaitDrawDone", gx_selesai_tunggu(c))
+// suara: chip DSP tidak ada, pencampurannya di ax.inc
+SKIP(80501C44, "__OSInitAudioSystem", (void)0)
+SKIP(8045FBAC, "__AI_SRC_INIT", (void)0)
+SKIP(80461C30, "__AXOutInitDSP", (void)0)
+extern "C" void __wrap_func_8045F868(CpuContext *c) { g_aiAlamat = c->gpr[3] & 0x3FFFFFFF; g_aiPanjang = c->gpr[4]; }   // AIInitDMA
+// IOS
+SKIP(804F9624, "IOS_Open", c->gpr[3] = ios_open_path(c->gpr[3]))
+SKIP(804F950C, "IOS_OpenAsync", ios_open_async(c))
+SKIP(804F9804, "IOS_Close", ios_close(c, false))
+SKIP(804F9744, "IOS_CloseAsync", ios_close(c, true))
+SKIP(804F9FBC, "IOS_Ioctl", ios_ioctl(c))
+SKIP(804F9E84, "IOS_IoctlAsync", ios_ioctl_async(c))
+SKIP(804FA30C, "IOS_Ioctlv", ios_ioctlv(c))
+SKIP(804FA228, "IOS_IoctlvAsync", ios_ioctlv_async(c))
+SKIP(804F98AC, "IOS_ReadAsync", ios_rw(c, true, false))
+SKIP(804F99AC, "IOS_Read", ios_rw(c, false, false))
+SKIP(804F9AB4, "IOS_WriteAsync", ios_rw(c, true, true))
+SKIP(804F9BB4, "IOS_Write", ios_rw(c, false, true))
+SKIP(804F9CBC, "IOS_SeekAsync", ios_seek_async(c))
+// Wii Remote: Bluetooth tidak ada; Wii Remote + Nunchuk selalu terpasang di kanal 1 (pad.inc)
+SKIP(805173DC, "WUDInit", c->gpr[3] = 0)
+SKIP(80548F3C, "WPADGetStatus", c->gpr[3] = 3)   // WPAD_STATE_SETUP; KPADInit menunggunya
+SKIP(8054A39C, "WPADProbe", wpad_probe(c))
+SKIP(8054A4F8, "WPADSetDataFormat", c->gpr[3] = 0)   // perintah Bluetooth: penampungnya tidak pernah dibuat
+SKIP(8054C564, "WPADControlDpd", c->gpr[3] = 0)
+SKIP(8054A5A8, "WPADGetInfoAsync", c->gpr[3] = uint32_t(-1))
+SKIP(8054675C, "KPADRead", kpad_read(c))
+SKIP(8054A744, "WPADControlMotor", (void)0)
+SKIP(8050BB74, "PADInit", c->gpr[3] = 1)
+SKIP(8050BCD0, "PADRead", ([](CpuContext *x) {   // kontroler GameCube: tidak ada
+    for (uint32_t i = 0; i < 48; i++) MemoryInline::Write8Slow(x->gpr[3] + i, i % 12 == 10 ? 0xFF : 0);
+    x->gpr[3] = 0;
+}(c)))
+// pesan game: OSReport dicatat sekali tiap jenis (di Wii eceran tidak tampil di mana pun)
+static void pesan_game(const char *jenis, uint32_t fmt, uint32_t lr) {
+    static uint32_t sudah[60], n;
+    for (uint32_t i = 0; i < n; i++)
+        if (sudah[i] == fmt) return;
+    if (n >= 60) return;
+    sudah[n++] = fmt;
+    std::string teks = guest_str(fmt);
+    for (char &ch : teks)
+        if (ch == '\n' || ch == '\r') ch = ' ';
+    host_log("[game] %s lr=0x%08X: %s", jenis, lr, teks.c_str());
+}
+SKIP(80502B58, "OSReport", pesan_game("OSReport", c->gpr[3], c->lr))
+SKIP(804649FC, "PPCHalt", (host_log("[galat] PPCHalt lr=0x%08X", c->lr), thread_report(c->gpr[1]), host_guest_halt()))

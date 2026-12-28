@@ -1,0 +1,66 @@
+# Terjemahkan kode game saja, untuk memeriksa sebelum build.
+name: translate
+on:
+  workflow_dispatch:   # hanya manual
+    inputs:
+      fungsi: { description: "cetak hasil terjemahan fungsi ini (alamat, dipisah spasi)", default: "" }
+permissions:
+  contents: write   # menaruh hasil di cabang terjemahan
+jobs:
+  translate:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - name: Ambil repo sendiri
+        uses: actions/checkout@v4
+        with:
+          path: mine
+          persist-credentials: false
+
+      - name: Ambil WiiCompiled (dipin)
+        uses: actions/checkout@v4
+        with:
+          repository: patchzyy/Wiicompiled
+          ref: 77b333e271fe48c5ae5d3037e72730fd24bb9250
+          path: wc
+          persist-credentials: false
+
+      - name: Tambal akses memori WiiCompiled
+        run: python3 mine/tools/patch_wc.py wc
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+
+      - name: Rekompilasi main.dol
+        shell: bash
+        env:
+          RECOMP_GENERIC_DOL: ${{ runner.temp }}/out/romfs/main.dol
+        run: |
+          set -euo pipefail
+          mkdir -p wc/projects/carbon/native/src "$RUNNER_TEMP/out/romfs"
+          cp mine/main.dol "$RECOMP_GENERIC_DOL"
+          cp mine/carbon-map.txt wc/projects/carbon/
+          cp mine/carbon.yml wc/projects/carbon/
+          cd wc
+          dotnet build translator/src/Translator.Cli/Translator.Cli.csproj -c Release > "$RUNNER_TEMP/dotnet.log" || { cat "$RUNNER_TEMP/dotnet.log"; exit 1; }
+          dotnet translator/src/Translator.Cli/bin/Release/net8.0/Translator.Cli.dll \
+            translate-recursive 0x8000403C --project projects/carbon/carbon.yml > "$GITHUB_WORKSPACE/translate.log" 2>&1 \
+            || { tail -n 80 "$GITHUB_WORKSPACE/translate.log"; exit 1; }
+          tail -n 15 "$GITHUB_WORKSPACE/translate.log"; ls build/carbon/functions | wc -l
+          python3 "$GITHUB_WORKSPACE/mine/tools/periksa_terjemahan.py" build/carbon/functions
+          python3 "$GITHUB_WORKSPACE/mine/tools/susun_panggilan.py" build/carbon/functions
+
+      - name: Cetak fungsi
+        if: ${{ inputs.fungsi != '' }}
+        env: { FUNGSI: "${{ inputs.fungsi }}" }
+        run: for f in $FUNGSI; do echo "=== $f"; cat wc/build/carbon/functions/*$f*.cpp; done
+
+      - name: Simpan hasil ke cabang terjemahan
+        run: |
+          mkdir hasil && cd hasil
+          tar c -C ../wc/build/carbon . | xz -T0 -6 | split -b 90m - terjemahan.tar.xz.
+          cp ../translate.log . ; git -C ../mine rev-parse HEAD > sumber.txt
+          git init -q -b terjemahan && git add -A
+          git -c user.name=github-actions -c user.email=github-actions@github.com commit -qm "Hasil terjemahan"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" terjemahan
