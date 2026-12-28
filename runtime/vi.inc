@@ -16,7 +16,10 @@ static void retrace(CpuContext *c) {
     const uint32_t count = MemoryInline::Read32Slow(kRetraceCount) + 1;
     MemoryInline::Write32Slow(kRetraceCount, count);
     g_retrace++;
-    MemoryInline::Write32Slow(kFlushFlag, 0);        // VIFlush: pengaturan layar langsung berlaku
+    // __VIRetraceHandler: penampung layar yang di-VIFlush mulai tampil. Game menunggu ini sebelum menulis penampung lain
+    // (VIAdvanceFrame); tanpa ini frame tidak dibatasi 60 fps
+    if (MemoryInline::Read32Slow(kFlushFlag)) MemoryInline::Write32Slow(kCurrBufAddr, MemoryInline::Read32Slow(kNextBufAddr));
+    MemoryInline::Write32Slow(kFlushFlag, 0);
 #ifndef __SWITCH__   // hanya simulasi: di Switch rincian berkala ini membengkakkan log dan menambah tulisan ke SD
     // tiap 5 detik (maksimal 2 menit): di mana tiap thread menunggu
     if (g_retrace % 300 == 0 && g_retrace <= 7200) thread_report(c->gpr[1]);

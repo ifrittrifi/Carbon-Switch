@@ -13,6 +13,8 @@ ASLI(80505ECC)
 extern "C" void __wrap_func_80505ECC(CpuContext *c) { __real_func_80505ECC(c); sela(c); }   // OSRestoreInterrupts
 ASLI(80513534)
 extern "C" void __wrap_func_80513534(CpuContext *c) { sela(c); __real_func_80513534(c); }   // VIGetRetraceCount: eWaitRetrace berputar di sini
+ASLI(80432190)
+extern "C" void __wrap_func_80432190(CpuContext *c) { sela(c); __real_func_80432190(c); }   // SYNCTASK_run: putaran tunggu pustaka EA (pemutar film)
 // disc
 SKIP(80497788, "DVDReadAsyncPrio", dvd_read_async(c))
 #ifndef __SWITCH__   // simulasi: nama berkas di dalam arsip ZZDATA (DisculatorDriver::Open)

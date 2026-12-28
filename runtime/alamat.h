@@ -28,6 +28,8 @@ enum : uint32_t {
     kPostRetrace = 0x806FB9B8,
     kRetraceQueue = 0x806FB9C0,
     kFlushFlag = 0x806FB9DC,
+    kNextBufAddr = 0x806FB9A8,
+    kCurrBufAddr = 0x806FB9A4,
 
     // grafis
     kBreakPointCB = 0x806FB5D4,

@@ -289,4 +289,10 @@ sub(cli, r"(callContractsByIndex\[i\] = residentTranslationExclusions\.Contains\
 # Tabel lompatan besar: menu dan pertempuran memakai switch dengan 2.021 cabang (801084BC), di atas batas 512 bawaan,
 # sehingga cabangnya tidak ikut diterjemahkan dan game berhenti di sana ("target lompatan tidak ada").
 sub(jt, r"upperBound < 0 \|\|\n(\s*)upperBound >= MaxEntryCount\)", lambda m: "upperBound < 0 ||\n" + m.group(1) + "upperBound >= 8192)")
+# Kode yang dimuat saat jalan (program di bank suara EA): tujuan yang bukan fungsi terjemahan dicoba lewat penafsir
+# (runtime/tafsir.inc) sebelum dilaporkan sebagai kesalahan.
+dsp = Path(sys.argv[1]) / "runtime/include/guest_abi/dispatch.h"
+sub(dsp, r"(?=MKW_PPC_NO_INLINE inline void InvokeIndirectJumpSlow)", 'extern "C" bool nfs_tafsir(uint32_t, CpuContext*);\n')
+sub(dsp, r"\n    ReportMissingIndirectJumpTarget\(target, cpu\);\n\}", "\n    if (nfs_tafsir(target, cpu)) return;\n    ReportMissingIndirectJumpTarget(target, cpu);\n}")
+sub(dsp, r"\n        return;\n    \}\n    ReportMissingCpuTarget\(target, cpu\);\n\}(?=\n\ninline void InvokeIndirectCpu\()", "\n        return;\n    }\n    if (nfs_tafsir(target, cpu)) return;\n    ReportMissingCpuTarget(target, cpu);\n}")
 print("patch_wc: ok")

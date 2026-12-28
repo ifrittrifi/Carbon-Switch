@@ -15,11 +15,19 @@ static void (**isi_tabel())(CpuContext *) {
     return t.data();
 }
 static void (**const g_tabel)(CpuContext *) = isi_tabel();
-static void (*cari(CpuContext *c, u32 a))(CpuContext *) {
-    const u32 i = (a - 0x80000000u) / 4;
-    if (i < 0x560000 / 4 && !(a & 3) && g_tabel[i]) return g_tabel[i];
+extern "C" bool nfs_tafsir(uint32_t, CpuContext *);
+static u32 g_tafsirKe;
+static void tafsir(CpuContext *c) {
+    const u32 a = g_tafsirKe;
+    if (nfs_tafsir(a, c)) return;
     host_log("[fatal] panggilan ke 0x%08X yang bukan awal fungsi (lr=0x%08X r3=0x%08X)", a, c->lr, c->gpr[3]);
     guest_status(); sim_tumpukan("fatal"); host_guest_halt();
+}
+static void (*cari(CpuContext *, u32 a))(CpuContext *) {
+    const u32 i = (a - 0x80000000u) / 4;
+    if (i < 0x560000 / 4 && !(a & 3) && g_tabel[i]) return g_tabel[i];
+    g_tafsirKe = a;
+    return tafsir;
 }
 void sim_lompat(CpuContext *c, u32 a) { cari(c, a)(c); }
 void sim_ekor(CpuContext *c) { void (*f)(CpuContext *) = cari(c, c->ctr); [[clang::musttail]] return f(c); }
