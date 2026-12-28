@@ -15,8 +15,7 @@ static uint32_t tombol_remote(uint32_t b) {   // bit HostPad (tombol Classic) ->
         {0x0001, 0x0008}, {0x4000, 0x0004}, {0x0002, 0x0001}, {0x8000, 0x0002},   // D-pad atas, bawah, kiri, kanan
         {0x0010, 0x0800}, {0x0040, 0x0400}, {0x0008, 0x0200}, {0x0020, 0x0100},   // A, B, X = 1, Y = 2
         {0x0400, 0x0010}, {0x1000, 0x1000},                                       // +, -
-        {0x0080, 0x2000}, {0x2000, 0x4000},                                       // ZL = Z, L = C
-        {0x0004, 0x0800}, {0x0200, 0x0400}};                                      // ZR = A, R = B
+        {0x0080, 0x2000}, {0x2000, 0x4000}};                                      // ZL = Z, L = C; ZR dan R: pad_nilai
     uint32_t r = 0;
     for (const auto &t : T) if (b & t.dari) r |= t.ke;
     return r;
@@ -44,4 +43,20 @@ static void kpad_read(CpuContext *c) {
     w(108, float_bits(-1.0f));
     w(116, float_bits(1.0f));
     c->gpr[3] = 1;
+}
+
+// Mengemudi, susunan kontroler nomor 4 (bawaan, lihat hooks.inc). Pemetaan game (ATTRIBUTES.BIN, kelas controller):
+// GAS = RC_PITCH_REVERSE, BRAKE = RC_PITCH, HANDBRAKE = NC_PITCH, stik Nunchuk = setir, A = speedbreaker, B = nitro,
+// C = kru, D-pad kiri/kanan = gigi, atas = kamera, bawah = lihat belakang, - = pulihkan mobil.
+// Nilai kemiringan diisi langsung sesudah GameDevice::FetchValues, jadi gas dan rem bisa ditekan bersamaan.
+// Nomor = urutan di device_infos (80557A70).
+static void pad_nilai(uint32_t dev) {
+    const uint32_t nilai = MemoryInline::Read32Slow(dev + 28);
+    if (!nilai || MemoryInline::Read32Slow(dev + 32) != 0) return;
+    HostPad p;
+    host_pad_get(&p);
+    auto isi = [&](int n, bool b) { MemoryInline::Write32Slow(nilai + n * 4, float_bits(b ? 1.0f : 0.0f)); };
+    isi(27, p.buttons & 0x0004);      // ZR = gas
+    isi(25, p.buttons & 0x0080);      // ZL = rem / mundur
+    isi(5, p.buttons & 0x0200);       // R = rem tangan
 }

@@ -2,6 +2,7 @@
 // Pakai: sim <main.dol> <detik> <fst.bin> <folder files> [skrip tombol]. Config dan save di SIM_DIR.
 //
 // Skrip, satu perintah per baris:
+//   jeda (proses berhenti sampai SIGCONT, jam ikut berhenti) | tunggu TEKS (sampai muncul di log, paling lama 60 detik)
 //   wait MS | press TOMBOL MS | potret NAMA.ppm | poke ALAMAT KATA | quit
 #include "alamat.h"
 #include "config.h"
@@ -25,13 +26,16 @@
 #include <algorithm>
 #include <vector>
 
+extern char g_nanti[100]; extern volatile bool g_muncul;
 static pthread_mutex_t g_logLock = PTHREAD_MUTEX_INITIALIZER;
 extern "C" void host_log(const char *fmt, ...) {
     pthread_mutex_lock(&g_logLock);
     static const uint64_t awal = host_us();
     printf("%7.2f ", double(host_us() - awal) / 1e6);
-    va_list ap; va_start(ap, fmt); vprintf(fmt, ap); va_end(ap);
-    putchar('\n'); fflush(stdout);
+    char b[2048];
+    va_list ap; va_start(ap, fmt); vsnprintf(b, sizeof b, fmt, ap); va_end(ap);
+    puts(b); fflush(stdout);
+    if (g_nanti[0] && strstr(b, g_nanti)) g_muncul = true;
     pthread_mutex_unlock(&g_logLock);
 }
 static void stack_dump(const char *why) {
@@ -112,6 +116,18 @@ static uint32_t tombol(const char *s) {
 }
 static void ms(long n) { usleep(useconds_t(n) * 1000); }
 static void ketuk(const char *w, long lama, long jeda) { g_tombol = tombol(w); ms(lama); g_tombol = 0; ms(jeda); }
+char g_nanti[100]; volatile bool g_muncul;
+extern uint64_t g_simGeser, g_simBeku;
+static void jeda() {
+    const uint64_t t = host_us();
+    host_log("[jeda]"); fflush(stdout);
+    __atomic_store_n(&g_simBeku, t, __ATOMIC_RELEASE);
+    kill(getpid(), SIGSTOP);
+    usleep(1000);
+    struct timespec n; clock_gettime(CLOCK_MONOTONIC, &n);
+    g_simGeser = uint64_t(n.tv_sec) * 1000000 + n.tv_nsec / 1000 - t;
+    __atomic_store_n(&g_simBeku, uint64_t(0), __ATOMIC_RELEASE);
+}
 static void *skrip_thread(void *path) {
     FILE *f = fopen(static_cast<const char *>(path), "r");
     char b[256], w[100];
@@ -132,6 +148,8 @@ static void *skrip_thread(void *path) {
                 if (beres) break;
             }
         } else if (strstr(b, "dump")) { dump_mem(); host_log("[skrip] dump"); }
+        else if (!strncmp(b, "jeda", 4)) jeda();
+        else if (sscanf(b, " tunggu %99[^\n]", w) == 1) { strcpy(g_nanti, w); g_muncul = false; for (int i = 0; i < 3000 && !g_muncul; i++) ms(20); g_nanti[0] = 0; }
         else if (strstr(b, "quit")) { g_done = 1; break; }
     }
     if (f) fclose(f);

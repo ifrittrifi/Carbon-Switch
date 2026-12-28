@@ -28,7 +28,14 @@ extern "C" uint32_t svcSetThreadPriority(uint32_t handle, uint32_t priority);
 #endif
 
 uint64_t g_perf[PERF_N];
+#ifndef __SWITCH__
+uint64_t g_simGeser, g_simBeku;    // simulasi dijeda: jam berhenti (perintah skrip "jeda")
+#endif
 extern "C" uint64_t host_us(void) {
+#ifndef __SWITCH__
+    if (const uint64_t b = __atomic_load_n(&g_simBeku, __ATOMIC_ACQUIRE)) return b;
+    return std::chrono::duration_cast<std::chrono::microseconds>(std::chrono::steady_clock::now().time_since_epoch()).count() - g_simGeser;
+#endif
     return std::chrono::duration_cast<std::chrono::microseconds>(std::chrono::steady_clock::now().time_since_epoch()).count();
 }
 

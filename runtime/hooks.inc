@@ -25,8 +25,25 @@ extern "C" void __wrap_func_80298A18(CpuContext *c) {
     host_log("[buka] %s%s", n.c_str(), c->gpr[3] == 0xFFFFFFFFu ? " (tidak ada)" : "");
 }
 #endif
+#ifndef __SWITCH__   // simulasi: pemetaan kontroler yang dibaca game (InputMapping), untuk menyusun pad.inc
+ASLI(8028A2B8)
+extern "C" void __wrap_func_8028A2B8(CpuContext *c) { __real_func_8028A2B8(c); if (getenv("SIM_PETA")) host_log("[peta] aksi %s", c->gpr[3] ? guest_str(c->gpr[3]).c_str() : "-"); }
+ASLI(801A9CD4)
+extern "C" void __wrap_func_801A9CD4(CpuContext *c) {
+    __real_func_801A9CD4(c);
+    if (!getenv("SIM_PETA")) return;
+    const uint32_t p = c->gpr[3], n = MemoryInline::Read32Slow(p + 4);
+    auto f = [&](uint32_t o) { const uint32_t v = MemoryInline::Read32Slow(p + o); float x; memcpy(&x, &v, 4); return x; };
+    host_log("[peta]   %s 0x%X | %g %g %g %g %g %g", n ? guest_str(n).c_str() : "-", MemoryInline::Read32Slow(p), f(8), f(12), f(16), f(20), f(24), f(28));
+}
+#endif
 SKIP(8049B4A4, "DVDGetDriveStatus", c->gpr[3] = 0)
 SKIP(8049B8E8, "DVDCancel", ([](CpuContext *x) { while (dvd_deliver(x)) {} x->gpr[3] = 0; }(c)))
+// susunan kontroler bawaan: nomor 4 (stik mengemudi, kemiringan remote untuk gas dan rem); pad.inc mengirimnya dari gamepad
+ASLI(800C7360)
+SKIP(800C7360, "DALOptions::GetDefaultInt", ([](CpuContext *x) { const uint32_t id = x->gpr[4], ke = x->gpr[5]; __real_func_800C7360(x); if (id == 5033) MemoryInline::Write32Slow(ke, 3); }(c)))
+ASLI(8028D71C)
+SKIP(8028D71C, "GameDevice::FetchValues", ([](CpuContext *x) { const uint32_t dev = x->gpr[3]; __real_func_8028D71C(x); pad_nilai(dev); }(c)))
 // setelan konsol: layar 16:9
 SKIP(8050E2E4, "SCGetAspectRatio", c->gpr[3] = 1)
 // grafis
