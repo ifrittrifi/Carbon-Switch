@@ -13,7 +13,7 @@ static const char *const kCheat =
     "# regen: angka = persen dari penuh yang terisi tiap 0.1 detik (10 = 10%), false = mati\n"
     "regen_nitrous = false\nregen_speedbreaker = false\nregen_crew = false\n"
     "# true = semua mobil dijual di car lot, termasuk mobil lalu lintas dan polisi\n"
-    "all_cars = false\n"
+    "all_cars_in_carlot = false\n"
     "# pengali poin drift, 1 = asli\n"
     "drift_multiplier = 1\n"
     "# true = lawan balapan bodoh\n"
@@ -37,7 +37,7 @@ static Config muat() {
             else if (!strcmp(k, "regen_nitrous")) c.regen_nitro = angka(v, 0, 100);
             else if (!strcmp(k, "regen_speedbreaker")) c.regen_speedbreaker = angka(v, 0, 100);
             else if (!strcmp(k, "regen_crew")) c.regen_kru = angka(v, 0, 100);
-            else if (!strcmp(k, "all_cars")) c.semua_mobil = ya(v);
+            else if (!strcmp(k, "all_cars_in_carlot") || !strcmp(k, "all_cars")) c.semua_mobil = ya(v);
             else if (!strcmp(k, "drift_multiplier")) c.kali_drift = std::max(angka(v, 1, 1000), 1);
             else if (!strcmp(k, "idiot_ai")) c.ai_bodoh = ya(v);
         }
@@ -49,7 +49,7 @@ static Config muat() {
         fclose(f);
     }
     host_log("[config] resolution=%d profil=%d", c.resolusi, c.profil);
-    host_log("[config] cheat: cash=%d regen_nitrous=%d regen_speedbreaker=%d regen_crew=%d all_cars=%d drift_multiplier=%d idiot_ai=%d",
+    host_log("[config] cheat: cash=%d regen_nitrous=%d regen_speedbreaker=%d regen_crew=%d all_cars_in_carlot=%d drift_multiplier=%d idiot_ai=%d",
              c.uang, c.regen_nitro, c.regen_speedbreaker, c.regen_kru, c.semua_mobil, c.kali_drift, c.ai_bodoh);
     return c;
 }

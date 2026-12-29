@@ -77,6 +77,9 @@ static const MobilTambahan kMobilTambahan[] = {
     {"COPSUVL", "POLICE SUV 2"}, {"COPGTO", "POLICE GTO"}, {"COPGTOGHOST", "UNMARKED GTO"}, {"COPSPORTGHOST", "UNMARKED Z06"},
 };
 constexpr uint32_t kJumlahTambahan = sizeof kMobilTambahan / sizeof *kMobilTambahan;
+#ifndef __SWITCH__
+int g_simToko = -1;
+#endif
 static bool g_tokoSusun, g_tokoBuka;
 static std::vector<uint32_t> g_tokoPilih;          // nomor mobil yang tampil di toko
 
@@ -138,8 +141,46 @@ static void toko_bersih(CpuContext *c) {           // catatan sementara: mobil t
     if (p) for (uint32_t r = p + 564, i = 0; i < 200; i++, r += 20)
         if (g32(r) != 0xFFFFFFFFu && g32(r + 8) - kKunciMobil < kJumlahTambahan && !(g32(r + 12) & 2) && MemoryInline::Read8Slow(r + 16) == 255) p32(r, 0xFFFFFFFFu);
 }
+// Mobil tokoh cerita: model sama dengan mobil biasa, tetapi livery dan upgrade-nya punya susunan sendiri (PresetCar) di game.
+struct MobilTokoh { const char *susunan, *nama; };         // nama kecil susunan = nama pvehicle
+static const MobilTokoh kMobilTokoh[] = {
+    {"CROSS", "CROSS"}, {"DARIUS", "DARIUS"}, {"ANGIE", "ANGIE"}, {"ANGIE_CASINO", "ANGIE CASINO"}, {"KENJI", "KENJI"},
+    {"KENJI_CASINO", "KENJI CASINO"}, {"WOLF", "WOLF"}, {"WOLF_CASINO", "WOLF CASINO"}, {"NIKKI", "NIKKI"}, {"COLIN", "COLIN"},
+    {"SAMSON", "SAMSON"}, {"YUMI", "YUMI"}, {"T1_MUSCLE_NEVILLE", "NEVILLE MUSCLE"}, {"T1_EXOTIC_NEVILLE", "NEVILLE EXOTIC"},
+    {"T1_TUNER_NEVILLE", "NEVILLE TUNER"}, {"BMWM3GTRE46_CROSSCHASE", "M3 GTR CHASE"}, {"M3GTRCAREERSTART", "M3 GTR INTRO"},
+};
+constexpr uint32_t kJumlahTokoh = sizeof kMobilTokoh / sizeof *kMobilTokoh;
+static std::map<uint32_t, uint32_t> g_tokoTokoh;   // nomor mobil di toko -> urutan kMobilTokoh
+static uint32_t tokoh_teks(CpuContext *c, uint32_t i, bool nama) {
+    static uint32_t teks[kJumlahTokoh][2];
+    if (!teks[i][nama]) teks[i][nama] = teks_baru(c, nama ? kMobilTokoh[i].nama : kMobilTokoh[i].susunan);
+    return teks[i][nama];
+}
+static uint32_t tokoh_sidik(CpuContext *c, uint32_t i) { return game(c, 0x801F3F8C, tokoh_teks(c, i, false)); }     // FEHashUpper
+static int tokoh_cari(uint32_t nomor) { const auto a = g_tokoTokoh.find(nomor); return a == g_tokoTokoh.end() ? -1 : int(a->second); }
+// Tampilan di toko: susun mobil seperti biasa, lalu pasang livery tokohnya
+ASLI(800B1294)
+SKIP(800B1294, "FEPlayerCarDB::BuildRideForPlayer", ([](CpuContext *x) {
+    const uint32_t nomor = x->gpr[4], tumpangan = x->gpr[6];
+    __real_func_800B1294(x);
+    const int i = g_tokoBuka ? tokoh_cari(nomor) : -1;
+    if (i >= 0) game(x, 0x803AB9A8, tumpangan, tokoh_sidik(x, i));             // RideInfo::FillWithPreset
+}(c)))
+// Pembelian: pakai jalan game sendiri untuk memberi mobil lawan (livery + upgrade)
+ASLI(800B02A4)
+extern "C" void __wrap_func_800B02A4(CpuContext *c) {      // FEPlayerCarDB::CreateNewCareerCar(this, nomor)
+    static bool dalam;
+    const uint32_t db = c->gpr[3];
+    const int i = g_tokoBuka && !dalam ? tokoh_cari(c->gpr[4]) : -1;
+    if (i < 0 || int32_t(game(c, 0x800AFCFC, db)) >= 10) return __real_func_800B02A4(c);    // GetNumCareerCars
+    dalam = true;
+    const uint32_t r = game(c, 0x800B0064, db, tokoh_sidik(c, i));             // AwardRivalCar
+    dalam = false;
+    host_log("[cheat] mobil tokoh %s dibeli: %08X", kMobilTokoh[i].susunan, r);
+    c->gpr[3] = r;
+}
 static void toko_susun(CpuContext *c) {
-    toko_bersih(c); g_tokoPilih.clear();
+    toko_bersih(c); g_tokoPilih.clear(); g_tokoTokoh.clear();
     const uint32_t db = profil_pemain(c) + 564;
     std::set<std::string> ada;
     for (int putaran = 0; putaran < 3; putaran++)  // dijual biasa, lalu mobil bonus, lalu mobil khusus: satu untuk tiap model
@@ -149,6 +190,18 @@ static void toko_susun(CpuContext *c) {
             const uint32_t k = koleksi(c, g32(r + 8));
             if (k && ada.insert(guest_str(g32(g32(k + 24) + 32))).second) g_tokoPilih.push_back(g32(r));
         }
+    for (uint32_t r = db, i = 0; i < 200; i++, r += 20) {
+        if (g32(r) == 0xFFFFFFFFu || !(g32(r + 12) & 0x20) || g32(r) == 0x12345678u) continue;
+        const uint32_t k = koleksi(c, g32(r + 8));
+        if (!k) continue;
+        std::string n = guest_str(g32(g32(k + 24) + 36));
+        for (char &h : n) h = char(toupper(uint8_t(h)));
+        for (uint32_t t = 0; t < kJumlahTokoh; t++)
+            if (n == kMobilTokoh[t].susunan && game(c, 0x803AB944, tokoh_sidik(c, t))) {   // FindFEPresetCar
+                g_tokoTokoh[g32(r)] = t;
+                if (std::find(g_tokoPilih.begin(), g_tokoPilih.end(), g32(r)) == g_tokoPilih.end()) g_tokoPilih.push_back(g32(r));
+            }
+    }
     uint32_t tambah = 0;
     for (uint32_t i = 0; i < kJumlahTambahan; i++) {
         if (ada.count(kMobilTambahan[i].model) || !koleksi(c, kKunciMobil + i)) continue;
@@ -158,7 +211,23 @@ static void toko_susun(CpuContext *c) {
         game(c, 0x800B1D70, r);                            // FECarRecord::Default
         g_tokoPilih.push_back(g32(r)); tambah++;
     }
-    host_log("[cheat] toko: %zu mobil, %u di antaranya tambahan", g_tokoPilih.size(), tambah);
+#ifndef __SWITCH__
+    if (g_simToko >= 0) {   // simulasi, perintah skrip "toko N": hanya mobil ke-N di luar car lot asli; mobil lama dijual supaya batas 10 tidak penuh
+        std::vector<uint32_t> lain;
+        for (uint32_t n : g_tokoPilih) if (const uint32_t r = game(c, 0x800AF3E4, db, n); r && !(g32(r + 12) & 1)) lain.push_back(n);
+        static uint32_t kotak; if (!kotak) kotak = teks_baru(c, "        ");
+        CpuContext s = *c; c->gpr[8] = ~0u;
+        game(c, 0x800BCA64, 0x806039E0, 6002, kotak, ~0u, ~0u); *c = s;
+        for (uint32_t r = db, i = 0; i < 200; i++, r += 20)
+            if (g32(r) != 0xFFFFFFFFu && (g32(r + 12) & 2) && g32(r) != g32(kotak)) game(c, 0x800B0928, db, g32(r), 0);
+        if (g_simToko < int(lain.size())) {
+            const uint32_t n = lain[g_simToko], r = game(c, 0x800AF3E4, db, n), k = koleksi(c, g32(r + 8));
+            g_tokoPilih = {n};
+            host_log("[sim] toko %d/%zu: %s %s", g_simToko, lain.size(), guest_str(g32(g32(k + 24) + 36)).c_str(), guest_str(g32(g32(k + 24) + 32)).c_str());
+        }
+    }
+#endif
+    host_log("[cheat] toko: %zu mobil, %u di antaranya tambahan, %zu mobil tokoh", g_tokoPilih.size(), tambah, g_tokoTokoh.size());
 }
 ASLI(80417014)
 SKIP(80417014, "FECarSelectStateManager::BuildCarList", ([](CpuContext *x) {
@@ -192,9 +261,10 @@ SKIP(8040C94C, "FeCarSelect::RefreshCarInfo", ([](CpuContext *x) {
     __real_func_8040C94C(x);
     const uint32_t p = pilihan ? profil_pemain(x) : 0, r = p ? game(x, 0x800AF3E4, p + 564, g32(pilihan + 8)) : 0;   // GetCarRecordByHandle
     const uint32_t i = r ? g32(r + 8) - kKunciMobil : ~0u;
-    if (i >= kJumlahTambahan) return;
+    const int t = r && g_tokoBuka ? tokoh_cari(g32(r)) : -1;
+    if (i >= kJumlahTambahan && t < 0) return;
     static uint32_t bentuk; if (!bentuk) bentuk = teks_baru(x, "%s");
-    game(x, 0x8019C0F4, g32(ini + 12), 0x1D3713, bentuk, nama_mobil(x, i));   // FE::String::Printf
+    game(x, 0x8019C0F4, g32(ini + 12), 0x1D3713, bentuk, t >= 0 ? tokoh_teks(x, t, true) : nama_mobil(x, i));   // FE::String::Printf
 }(c)))
 // nomor teks = kunci mobil, dijawab di pencari teks game
 ASLI(800B21A8)
