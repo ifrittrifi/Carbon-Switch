@@ -27,6 +27,7 @@ extern "C" void __wrap_func_80298A18(CpuContext *c) {
 #endif
 #ifndef __SWITCH__   // simulasi: perintah skrip "ai 1" membuat AI bawaan game menyetir mobil pemain (AIVehicleHuman::SetAiControl)
 int g_simAi;
+uint32_t g_simPanggil;   // perintah skrip "panggil ALAMAT": jalankan fungsi game tanpa argumen, sekali
 ASLI(80039490)
 extern "C" void func_8003B6CC(CpuContext *);
 extern "C" void __wrap_func_80039490(CpuContext *c) {
@@ -38,6 +39,7 @@ extern "C" void __wrap_func_80039490(CpuContext *c) {
         host_log("[sim] AI menyetir mobil pemain: %d", g_simAi);
     }
     __real_func_80039490(c);
+    if (const uint32_t a = g_simPanggil) { g_simPanggil = 0; host_log("[sim] panggil 0x%08X", a); ios_reply(c, a, 0, 0); }
 }
 #endif
 #ifndef __SWITCH__   // simulasi: pemetaan kontroler yang dibaca game (InputMapping), untuk menyusun pad.inc

@@ -163,6 +163,7 @@ static void *skrip_thread(void *path) {
             }
         } else if (strstr(b, "dump")) { dump_mem(); host_log("[skrip] dump"); }
         else if (sscanf(b, " ai %ld", &a) == 1) { extern int g_simAi; g_simAi = int(a); }
+        else if (sscanf(b, " panggil %lx", &a) == 1) { extern uint32_t g_simPanggil; g_simPanggil = uint32_t(a); }
         else if (!strncmp(b, "jeda", 4)) jeda();
         else if (sscanf(b, " tunggu %99[^\n]", w) == 1) { strcpy(g_nanti, w); g_muncul = false; for (int i = 0; i < 3000 && !g_muncul; i++) ms(20); g_nanti[0] = 0; }
         else if (strstr(b, "quit")) { g_done = 1; break; }
