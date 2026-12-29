@@ -14,7 +14,7 @@ for n in sorted(os.listdir(F)):
         mask[m[1]] = int(m[2], 16)
 # r2 dan r13 (basis data kecil) diisi sekali oleh __init_registers lalu tidak pernah berubah
 R2, R13 = 0x80703C00, 0x806FCB80
-if (x := isi.get("func_800041A8.cpp")) and not all(t in x for t in ("r2 = 0x80660000u;", "(r2 | 45312)", "r13 = 0x80660000u;", "(r13 | 31872)")):
+if (x := isi.get("func_800041A8.cpp")) and not all(t.lower() in x.lower() for t in ("r2 = 0x80700000u;", "(r2 | 15360)", "r13 = 0x806F0000u;", "(r13 | 52096)")):
     sys.exit("nilai r2/r13 di __init_registers berubah")
 
 
