@@ -10,8 +10,8 @@ top = int(sys.argv[4]) if len(sys.argv) > 4 else 25
 s = sorted((int(a, 16), n) for a, t, n in (l.split(None, 2) for l in subprocess.run(["nm", "-C", "--defined-only", sim], capture_output=True, text=True).stdout.splitlines()) if t in "tTwW")
 k = [a for a, _ in s]; total, per = Counter(), {}
 for l in open(prof):
-    n, tid, a = l.split(); a = int(a, 16); i = bisect.bisect_right(k, a) - 1
-    nama = s[i][1].strip() if 0 <= i and a < k[-1] + 0x1000 else "(pustaka/kernel)"
+    n, tid, a, *luar = l.split(None, 3); a = int(a, 16); i = bisect.bisect_right(k, a) - 1
+    nama = s[i][1].strip() if 0 <= i and a < k[-1] + 0x1000 else "(pustaka) " + luar[0].strip() if luar else "(kernel)"
     if nama in sdk: nama += " " + sdk[nama]
     total[tid] += int(n); per.setdefault(tid, Counter())[nama] += int(n)
 for tid, n in total.most_common(4):

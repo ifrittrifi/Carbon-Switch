@@ -391,3 +391,106 @@ extern "C" void __wrap_func_8030F6B8(CpuContext *c) {      // eResetChannelSwaps
     if (c->gpr[3] || memcmp(g_nfsDasar + 0x80624A08u, nol, 16)) return __real_func_8030F6B8(c);   // gTevStageSwapMode
     memcpy(g_nfsDasar + c->gpr[13] - 11232, nol, 8);       // gTexMapSwapMode
 }
+#include "gx_asli.inc"
+#define GX_ASLI(asli, fungsi, nama) { if (!banding(c, asli, fungsi, nama, false, {{gx_data(c), 1600}})) fungsi(c); }
+ASLI(804A49E4)
+extern "C" void __wrap_func_804A49E4(CpuContext *c) GX_ASLI(__real_func_804A49E4, gx_kotor, "__GXSetDirtyState")
+ASLI(804A3EB4)
+extern "C" void __wrap_func_804A3EB4(CpuContext *c) GX_ASLI(__real_func_804A3EB4, gx_larik, "GXSetArray")
+ASLI(804A749C)
+extern "C" void __wrap_func_804A749C(CpuContext *c) GX_ASLI(__real_func_804A749C, gx_urutan, "GXSetTevOrder")
+ASLI(804A70B0)
+extern "C" void __wrap_func_804A70B0(CpuContext *c) GX_ASLI(__real_func_804A70B0, gx_operasi<384>, "GXSetTevColorOp")
+ASLI(804A7108)
+extern "C" void __wrap_func_804A7108(CpuContext *c) GX_ASLI(__real_func_804A7108, gx_operasi<448>, "GXSetTevAlphaOp")
+ASLI(804A365C)
+extern "C" void __wrap_func_804A365C(CpuContext *c) GX_ASLI(__real_func_804A365C, gx_susunan, "GXSetVtxDesc")
+ASLI(804A3F04)
+extern "C" void __wrap_func_804A3F04(CpuContext *c) GX_ASLI(__real_func_804A3F04, gx_koordinat, "GXSetTexCoordGen2")
+ASLI(804A5C68)
+extern "C" void __wrap_func_804A5C68(CpuContext *c) GX_ASLI(__real_func_804A5C68, gx_kanal, "GXSetChanCtrl")
+ASLI(804A6314)
+extern "C" void __wrap_func_804A6314(CpuContext *c) {      // GXLoadTexObj(obj, map)
+    const uint32_t map = c->gpr[4];
+    if (!di_ram(c->gpr[3]) || muat_i(gx_data(c) + 1304) != 0x804A18E8 || map > 7) return __real_func_804A6314(c);
+    c->gpr[4] = gx_daerah(c, c->gpr[3], map); c->gpr[5] = map;
+#ifndef __SWITCH__
+    if (g_simCek) { const uint32_t r = game(c, 0x804A18E8, c->gpr[3], map); if (r != c->gpr[4]) host_log("[beda] daerah tekstur %X %X", r, c->gpr[4]); }
+#endif
+    __wrap_func_804A61B0(c);                               // GXLoadTexObjPreLoaded
+}
+// Film VP6
+#include "film.inc"
+#define VP6(asli, fungsi, nama, syarat, hasil) { \
+        if (!(syarat) || !di_ram(c->gpr[3], c->gpr[4])) return asli(c); \
+        if (!banding(c, asli, fungsi, nama, false, {hasil})) fungsi(c); \
+    }
+#define PETAK(r, l) Daerah{c->gpr[r], uint32_t(std::min<uint32_t>(c->gpr[l] * 7 + 8, 1 << 16))}
+#define BLOK(r) Daerah{c->gpr[r], 128}
+ASLI(804444D8)
+extern "C" void __wrap_func_804444D8(CpuContext *c) VP6(__real_func_804444D8, vp6_inter, "ScalarReconInter", gqr_u8(c->gqr[2]) && gqr_s16(c->gqr[5]) && di_ram(c->gpr[5], c->gpr[6]), PETAK(4, 7))
+ASLI(80444534)
+extern "C" void __wrap_func_80444534(CpuContext *c) VP6(__real_func_80444534, vp6_blok, "ReconBlock", gqr_u8(c->gqr[2]) && gqr_s16(c->gqr[5]) && nfs_ram(c->gpr[5]), PETAK(5, 6))
+ASLI(80444484)
+extern "C" void __wrap_func_80444484(CpuContext *c) VP6(__real_func_80444484, vp6_intra, "ScalarReconIntra", gqr_u8(c->gqr[2]) && gqr_s16(c->gqr[5]) && nfs_ram(c->gpr[5]), PETAK(4, 6))
+ASLI(804445D0)
+extern "C" void __wrap_func_804445D0(CpuContext *c) VP6(__real_func_804445D0, vp6_buka, "UnpackBlock", gqr_u8(c->gqr[2]) && gqr_16(c->gqr[5]), BLOK(4))
+ASLI(80444608)
+extern "C" void __wrap_func_80444608(CpuContext *c) VP6(__real_func_80444608, vp6_bil1, "FilterBlock1dBil", gqr_u8(c->gqr[2]) && gqr_bagi(c->gqr[6]) && nfs_ram(c->gpr[7]), BLOK(4))
+ASLI(8044468C)
+extern "C" void __wrap_func_8044468C(CpuContext *c) VP6(__real_func_8044468C, vp6_bil2, "FilterBlock2dBil", gqr_u8(c->gqr[2]) && gqr_16(c->gqr[3]) && gqr_bagi(c->gqr[6]) && di_ram(c->gpr[6], c->gpr[7]), BLOK(4))
+ASLI(80444590)
+extern "C" void __wrap_func_80444590(CpuContext *c) VP6(__real_func_80444590, vp6_idct1, "IDct1", nfs_ram(c->gpr[5]), BLOK(5))
+ASLI(8044BB4C)
+extern "C" void __wrap_func_8044BB4C(CpuContext *c) VP6(__real_func_8044BB4C, vp6_idct<64>, "IDctSlow", nfs_ram(c->gpr[5]), BLOK(5))
+ASLI(8044BFFC)
+extern "C" void __wrap_func_8044BFFC(CpuContext *c) VP6(__real_func_8044BFFC, vp6_idct<10>, "IDct10", nfs_ram(c->gpr[5]), BLOK(5))
+ASLI(80442C90)
+extern "C" void __wrap_func_80442C90(CpuContext *c) {      // VP6_DecodeBlock
+    const uint32_t f = c->gpr[3], b = c->gpr[6];
+    if (!nfs_ram(f) || !gqr_u8(c->gqr[2]) || !gqr_s16(c->gqr[5]) || !di_ram(muat_i(f + 4), muat_i(f + 188), muat_i(f + 192), muat_i(f + 196), muat_i(f + 316), muat_i(f + 408), muat_i(f + 580), muat_i(f + 588), muat_i(f + 596), muat_i(f + 628), muat_i(f + 648))) return __real_func_80442C90(c);
+    if (!banding(c, __real_func_80442C90, vp6_blok_baca, "VP6_DecodeBlock", false, {{f, 17732}, {muat_i(f + 4) + 128 * b, 128}, {muat_i(f + 188), 16}, {muat_i(f + 192), 16}, {muat_i(f + 196), 16},
+        {muat_i(f + 628), 128}, {muat_i(f + 648), 128}, {muat_i(f + 580) + muat_i(f + 112), muat_i(f + 116) * 7 + 8}})) vp6_blok_baca(c);
+}
+// memcpy dan pengisi memori game menyalin byte demi byte; urutan aslinya (maju bila asal >= tujuan) sama dengan memmove
+SISIP bool wilayah(uint32_t a, uint32_t n) { return n < 0x4000000 && di_ram(a, a + n); }
+static void salin(CpuContext *c) { memmove(g_nfsDasar + c->gpr[3], g_nfsDasar + c->gpr[4], c->gpr[5]); }
+static void isi(CpuContext *c) { memset(g_nfsDasar + c->gpr[3], int(c->gpr[4] & 255), c->gpr[5]); }
+ASLI(80004338)
+extern "C" void __wrap_func_80004338(CpuContext *c) {
+    if (!wilayah(c->gpr[3], c->gpr[5]) || !wilayah(c->gpr[4], c->gpr[5])) return __real_func_80004338(c);
+    if (!banding(c, __real_func_80004338, salin, "memcpy", true, {{c->gpr[3], c->gpr[5]}})) salin(c);
+}
+ASLI(8000443C)
+extern "C" void __wrap_func_8000443C(CpuContext *c) {
+    if (!wilayah(c->gpr[3], c->gpr[5])) return __real_func_8000443C(c);
+    if (!banding(c, __real_func_8000443C, isi, "memset", true, {{c->gpr[3], c->gpr[5]}})) isi(c);
+}
+ASLI(80004388)
+extern "C" void __wrap_func_80004388(CpuContext *c) {      // __fill_mem
+    if (!wilayah(c->gpr[3], c->gpr[5])) return __real_func_80004388(c);
+    if (!banding(c, __real_func_80004388, isi, "__fill_mem", false, {{c->gpr[3], c->gpr[5]}})) isi(c);
+}
+ASLI(80082EF0)
+extern "C" void __wrap_func_80082EF0(CpuContext *c) {      // bMemSet
+    if (!wilayah(c->gpr[3], c->gpr[5])) return __real_func_80082EF0(c);
+    if (!banding(c, __real_func_80082EF0, isi, "bMemSet", false, {{c->gpr[3], c->gpr[5]}})) isi(c);
+}
+ASLI(80082E58)
+extern "C" void __wrap_func_80082E58(CpuContext *c) {      // bMemCpy: selalu maju, jadi yang menimpa asalnya sendiri tetap memakai kode asli
+    const uint32_t ke = c->gpr[3], dari = c->gpr[4], n = c->gpr[5];
+    if (!wilayah(ke, n) || !wilayah(dari, n) || (ke < dari + n && dari < ke + n)) return __real_func_80082E58(c);
+    if (!banding(c, __real_func_80082E58, salin, "bMemCpy", false, {{ke, n}})) salin(c);
+}
+template <int N> static void salin_matriks(CpuContext *c) { memmove(g_nfsDasar + c->gpr[4], g_nfsDasar + c->gpr[3], N); }
+ASLI(804FC8C8)
+extern "C" void __wrap_func_804FC8C8(CpuContext *c) { if (!di_ram(c->gpr[3], c->gpr[4]) || (c->gpr[4] - c->gpr[3] + 63 < 127 && c->gpr[3] != c->gpr[4])) return __real_func_804FC8C8(c); if (!banding(c, __real_func_804FC8C8, salin_matriks<64>, "PSMTX44Copy", false, {{c->gpr[4], 64}})) salin_matriks<64>(c); }
+ASLI(804FBF18)
+extern "C" void __wrap_func_804FBF18(CpuContext *c) { if (!di_ram(c->gpr[3], c->gpr[4]) || (c->gpr[4] - c->gpr[3] + 47 < 95 && c->gpr[3] != c->gpr[4])) return __real_func_804FBF18(c); if (!banding(c, __real_func_804FBF18, salin_matriks<48>, "PSMTXCopy", false, {{c->gpr[4], 48}})) salin_matriks<48>(c); }
+static void ke_gx34(CpuContext *c) {                       // eConvertToGX34(ke, matriks): dibalik baris dan kolomnya
+    uint32_t v[12]; const uint8_t *a = g_nfsDasar + c->gpr[4];
+    for (int i = 0; i < 3; i++) for (int j = 0; j < 4; j++) memcpy(&v[i * 4 + j], a + 16 * j + 4 * i, 4);
+    memcpy(g_nfsDasar + c->gpr[3], v, 48);
+}
+ASLI(80176B9C)
+extern "C" void __wrap_func_80176B9C(CpuContext *c) { if (!di_ram(c->gpr[3], c->gpr[4]) || c->gpr[3] - c->gpr[4] + 47 < 111) return __real_func_80176B9C(c); if (!banding(c, __real_func_80176B9C, ke_gx34, "eConvertToGX34", false, {{c->gpr[3], 48}})) ke_gx34(c); }

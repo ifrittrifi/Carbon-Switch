@@ -1,5 +1,6 @@
 // Profil CPU simulasi: tiap 1 ms waktu CPU proses, alamat instruksi thread yang sedang berjalan dicatat.
 // Hasil: SIM_DIR/profil.txt (jumlah, thread, alamat relatif), dibaca tools/baca_profil.py.
+#include <dlfcn.h>
 #include <link.h>
 #include <signal.h>
 #include <stdio.h>
@@ -35,6 +36,10 @@ void profil_tulis() {
     if (!f) return;
     std::map<std::pair<uint32_t, uintptr_t>, uint32_t> h;
     for (uint32_t i = 0; i < g_n && i < 1 << 20; i++) h[{g_s[i].tid, g_s[i].pc - g_dasar}]++;
-    for (const auto &[k, n] : h) fprintf(f, "%u %u %lx\n", n, k.first, (unsigned long)k.second);
+    for (const auto &[k, n] : h) {
+        Dl_info i{};   // alamat di pustaka: tulis namanya juga
+        const bool luar = dladdr((void *)(k.second + g_dasar), &i) && (uintptr_t)i.dli_fbase != g_dasar;
+        fprintf(f, "%u %u %lx%s%s\n", n, k.first, (unsigned long)k.second, luar ? " " : "", luar ? (i.dli_sname ? i.dli_sname : i.dli_fname) : "");
+    }
     fclose(f);
 }
