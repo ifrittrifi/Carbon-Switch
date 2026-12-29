@@ -4,7 +4,11 @@ Port Need for Speed: Carbon (Wii, USA) ke Nintendo Switch lewat rekompilasi stat
 Acuan: Rune-Frontier, Inazuma-Switch, dan Basara2-Switch. Perender: MesaBO2-Switch.
 **Repo ini harus tetap private: akan berisi kode game.**
 
-Status: tahap simulasi. Boot sampai pembacaan data pertama; NRO belum pernah dibangun.
+Status: di simulasi PC jalan dari boot sampai career: alias dan save, prolog, test drive, kejaran polisi, peta wilayah,
+dan balapan bintang pertama sampai menang. NRO belum pernah dibangun; di Switch belum pernah diuji.
+
+Kontrol mengemudi (susunan 4): ZR gas, ZL rem/mundur, stik kiri setir, R rem tangan, A speedbreaker, B nitro, L kru,
+D-pad kiri/kanan gigi, atas kamera, bawah lihat belakang, + jeda, - pulihkan mobil, A+B masuk toko/balapan. Menu: X = 1, Y = 2.
 
 | Berkas | Guna |
 |---|---|
