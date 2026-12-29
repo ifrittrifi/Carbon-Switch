@@ -42,18 +42,21 @@ extern "C" void __wrap_func_80039490(CpuContext *c) {
     if (const uint32_t a = g_simPanggil) { g_simPanggil = 0; host_log("[sim] panggil 0x%08X", a); ios_reply(c, a, 0, 0); }
 }
 #endif
-#ifndef __SWITCH__   // simulasi: pemetaan kontroler yang dibaca game (InputMapping), untuk menyusun pad.inc
+// pemetaan kontroler per aksi (pad.inc)
+ASLI(8028BF08)
+SKIP(8028BF08, "InputMapping::InputMapping", ([](CpuContext *x) {
+    const uint32_t sp = x->gpr[1], baru = sp - 0x80;          // tempat catatan sementara di tumpukan game
+    MemoryInline::Write32Slow(baru, sp);
+    x->gpr[1] = baru; g_petaDev = x->gpr[4]; g_petaArea = baru + 0x20; g_petaBuka = true; g_petaHud = g_petaTambah = false;
+    __real_func_8028BF08(x);
+    g_petaBuka = false; x->gpr[1] = sp;
+}(c)))
 ASLI(8028A2B8)
-extern "C" void __wrap_func_8028A2B8(CpuContext *c) { __real_func_8028A2B8(c); if (getenv("SIM_PETA")) host_log("[peta] aksi %s", c->gpr[3] ? guest_str(c->gpr[3]).c_str() : "-"); }
+SKIP(8028A2B8, "getActionIDString", ([](CpuContext *x) { __real_func_8028A2B8(x); peta_aksi(x->gpr[3]); }(c)))
+ASLI(8007E768)
+extern "C" void __wrap_func_8007E768(CpuContext *c) { __real_func_8007E768(c); c->gpr[3] = peta_jumlah(c->gpr[3]); }   // Attribute::GetLength (sering dipanggil: tanpa jejak)
 ASLI(801A9CD4)
-extern "C" void __wrap_func_801A9CD4(CpuContext *c) {
-    __real_func_801A9CD4(c);
-    if (!getenv("SIM_PETA")) return;
-    const uint32_t p = c->gpr[3], n = MemoryInline::Read32Slow(p + 4);
-    auto f = [&](uint32_t o) { const uint32_t v = MemoryInline::Read32Slow(p + o); float x; memcpy(&x, &v, 4); return x; };
-    host_log("[peta]   %s 0x%X | %g %g %g %g %g %g", n ? guest_str(n).c_str() : "-", MemoryInline::Read32Slow(p), f(8), f(12), f(16), f(20), f(24), f(28));
-}
-#endif
+SKIP(801A9CD4, "Attribute::Get<ControllerDataRecord>", ([](CpuContext *x) { __real_func_801A9CD4(x); x->gpr[3] = peta_catatan(x->gpr[3]); }(c)))
 SKIP(8049B4A4, "DVDGetDriveStatus", c->gpr[3] = 0)
 SKIP(8049B8E8, "DVDCancel", ([](CpuContext *x) { while (dvd_deliver(x)) {} x->gpr[3] = 0; }(c)))
 // susunan kontroler bawaan: nomor 4 (stik mengemudi, kemiringan remote untuk gas dan rem); pad.inc mengirimnya dari gamepad

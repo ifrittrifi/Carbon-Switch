@@ -10,28 +10,17 @@ static void wpad_probe(CpuContext *c) {
     if (c->gpr[4]) MemoryInline::Write32Slow(c->gpr[4], first ? 1 : 253);   // 1 = Nunchuk, 253 = tidak ada
     c->gpr[3] = first ? 0 : (uint32_t)-1;                                   // -1 = WPAD_ERR_NO_CONTROLLER
 }
-static uint32_t tombol_remote(uint32_t b) {   // bit HostPad (tombol Classic) -> bit Wii Remote / Nunchuk
-    static const struct { uint32_t dari, ke; } T[] = {
-        {0x0001, 0x0008}, {0x4000, 0x0004}, {0x0002, 0x0001}, {0x8000, 0x0002},   // D-pad atas, bawah, kiri, kanan
-        {0x0010, 0x0800}, {0x0040, 0x0400}, {0x0008, 0x0200}, {0x0020, 0x0100},   // A, B, X = 1, Y = 2
-        {0x0400, 0x0010}, {0x1000, 0x1000},                                       // +, -
-        {0x0080, 0x2000}, {0x2000, 0x4000}};                                      // ZL = Z, L = C; ZR dan R: pad_nilai
-    uint32_t r = 0;
-    for (const auto &t : T) if (b & t.dari) r |= t.ke;
-    return r;
-}
-
 static void kpad_read(CpuContext *c) {
     const uint32_t chan = c->gpr[3], at = c->gpr[4];
     if (chan != 0 || !at || (int32_t)c->gpr[5] < 1) { c->gpr[3] = 0; return; }
     HostPad p;
     host_pad_get(&p);
     static uint32_t prev;
-    static int calls, logged;
-    const uint32_t kini = tombol_remote(p.buttons), trig = kini & ~prev, release = prev & ~kini;
+    static int calls;
+    const uint32_t kini = p.buttons & 0x0400 ? 0x0010 : 0,   // hanya + (mis. menutup pesan pustaka); selebihnya lewat pad_nilai
+                   trig = kini & ~prev, release = prev & ~kini;
     prev = kini;
     if (!calls++) host_log("[pad] game membaca kontroler (Wii Remote + Nunchuk)");
-    if (trig && logged < 40) { logged++; host_log("[pad] tombol 0x%04X pada bacaan ke-%d", trig, calls); }
     auto w = [at](uint32_t o, uint32_t v) { MemoryInline::Write32Slow(at + o, v); };
     for (uint32_t i = 0; i < 136; i += 4) w(i, 0);
     w(0, kini); w(4, trig); w(8, release);
@@ -45,18 +34,84 @@ static void kpad_read(CpuContext *c) {
     c->gpr[3] = 1;
 }
 
-// Mengemudi, susunan kontroler nomor 4 (bawaan, lihat hooks.inc). Pemetaan game (ATTRIBUTES.BIN, kelas controller):
-// GAS = RC_PITCH_REVERSE, BRAKE = RC_PITCH, HANDBRAKE = NC_PITCH, stik Nunchuk = setir, A = speedbreaker, B = nitro,
-// C = kru, D-pad kiri/kanan = gigi, atas = kamera, bawah = lihat belakang, - = pulihkan mobil.
-// Nilai kemiringan diisi langsung sesudah GameDevice::FetchValues, jadi gas dan rem bisa ditekan bersamaan.
-// Nomor = urutan di device_infos (80557A70).
+// ---- pemetaan tombol per aksi ----
+// Game membaca nilai 55 masukan (device_infos, 80557A70) lalu memetakannya ke aksi lewat ATTRIBUTES.BIN. Di sini tiap aksi
+// diberi masukan sendiri: nama masukan pada catatan pemetaan diganti (peta_catatan), dan nilainya diisi dari gamepad sesudah
+// GameDevice::FetchValues (pad_nilai). Aksi yang tidak ada di tabel dilepas. Berlaku untuk semua susunan kontroler.
+enum : uint32_t { P_ATAS = 1, P_KIRI = 2, P_ZR = 4, P_X = 8, P_A = 0x10, P_Y = 0x20, P_B = 0x40, P_ZL = 0x80, P_R = 0x200, P_PLUS = 0x400,
+                  P_MIN = 0x1000, P_L = 0x2000, P_BAWAH = 0x4000, P_KANAN = 0x8000 };
+enum : uint8_t { S_TIDAK, S_LX_NEG, S_LX_POS, S_RX_NEG, S_RX_POS, S_RY_POS, S_RY_NEG, S_RY_BAWAH };   // S_RY_BAWAH: ditekan bila lewat setengah
+struct Aksi { const char *nama; uint32_t tombol; uint8_t stik; };
+static const Aksi kAksi[] = {
+    // balapan dan jelajah bebas
+    {"GAMEACTION_STEERLEFT", 0, S_LX_NEG}, {"GAMEACTION_STEERRIGHT", 0, S_LX_POS},
+    {"GAMEACTION_GAS", P_B}, {"GAMEACTION_BRAKE", P_Y}, {"GAMEACTION_HANDBRAKE", P_R}, {"GAMEACTION_NOS", P_L},
+    {"GAMEACTION_GAMEBREAKER", P_A}, {"GAMEACTION_CREWDEFENSIVE", P_X}, {"CAMERAACTION_LOOKBACK", 0, S_RY_BAWAH},
+    {"GAMEACTION_SHIFTUP", P_ZR}, {"GAMEACTION_SHIFTDOWN", P_ZL}, {"GAMEACTION_RESET", P_MIN},
+    {"HUDACTION_PAUSEREQUEST", P_PLUS}, {"HUDACTION_ENGAGE_EVENT", P_ATAS}, {"HUDACTION_PAD_LEFT", P_KIRI}, {"HUDACTION_PAD_RIGHT", P_KANAN},
+    {"HUDACTION_SKIPNIS", P_PLUS | P_B},
+    // menu
+    {"FRONTENDACTION_UP", P_ATAS}, {"FRONTENDACTION_DOWN", P_BAWAH}, {"FRONTENDACTION_LEFT", P_KIRI}, {"FRONTENDACTION_RIGHT", P_KANAN},
+    {"FRONTENDACTION_ACCEPT", P_B}, {"FRONTENDACTION_CANCEL", P_X}, {"FRONTENDACTION_START", P_PLUS},
+    {"FRONTENDACTION_BUTTON1", P_ZR},                                             // Showcase (mode foto)
+    {"FRONTENDACTION_BUTTON4", P_Y},                                              // jual mobil, tambah lapisan vinil
+    {"FRONTENDACTION_LTRIGGER", P_L}, {"FRONTENDACTION_RTRIGGER", P_R},           // kurangi heat, tambah impound strike
+    {"FRONTENDACTION_RUP", 0, S_RY_POS}, {"FRONTENDACTION_RDOWN", 0, S_RY_NEG}, {"FRONTENDACTION_RLEFT", 0, S_RX_NEG}, {"FRONTENDACTION_RRIGHT", 0, S_RX_POS},
+};
+static constexpr uint32_t kJumlahAksi = sizeof kAksi / sizeof *kAksi, kMasukan = 55;
+static_assert(kJumlahAksi < kMasukan);     // masukan terakhir selalu 0: tempat aksi yang dilepas
+
+static bool g_petaBuka, g_petaHud;         // sedang di dalam InputMapping::InputMapping; koleksi ini berisi aksi HUD
+static uint32_t g_petaDev, g_petaArea, g_petaNama;    // catatan sementara di tumpukan game; nomor masukan untuk aksi yang sedang dibaca
+static bool g_petaEngage, g_petaTambah;                  // aksi HUD yang tidak punya catatan di versi Wii (peta kota, SMS)
+
+static void peta_aksi(uint32_t nama) {     // getActionIDString
+    if (!g_petaBuka) return;
+    const std::string n = nama ? guest_str(nama) : std::string();
+    g_petaNama = kMasukan - 1;
+    for (uint32_t i = 0; i < kJumlahAksi; i++) if (n == kAksi[i].nama) g_petaNama = i;
+    g_petaEngage = n == "HUDACTION_ENGAGE_EVENT";
+    g_petaTambah = n == "HUDACTION_PAD_LEFT" || n == "HUDACTION_PAD_RIGHT";
+}
+static uint32_t peta_jumlah(uint32_t n) {
+    if (g_petaBuka && g_petaEngage && n) g_petaHud = true;    // aksi HUD hanya ada di koleksi yang memuatnya
+    return g_petaBuka && g_petaTambah && g_petaHud && !n ? 1 : n;
+}   // Attribute::GetLength
+static uint32_t peta_catatan(uint32_t asli) {   // ControllerDataRecord: +0 hash dan +4 nama masukan, +8 jenis, +12 dan +16 daerah mati
+    if (!g_petaBuka) return asli;
+    for (uint32_t i = 0; i < 32; i += 4) MemoryInline::Write32Slow(g_petaArea + i, g_petaTambah ? 0 : MemoryInline::Read32Slow(asli + i));
+    if (g_petaTambah) MemoryInline::Write32Slow(g_petaArea + 8, 1);   // jenis yang sama dengan catatan tombol lain
+    MemoryInline::Write32Slow(g_petaArea, MemoryInline::Read32Slow(MemoryInline::Read32Slow(g_petaDev + 20) + g_petaNama * 16 + 4));   // hash di DeviceScalar
+    MemoryInline::Write32Slow(g_petaArea + 4, MemoryInline::Read32Slow(0x80557A70 + g_petaNama * 16 + 8));
+#ifndef __SWITCH__
+    if (getenv("SIM_PETA")) host_log("[peta] %s -> %s jenis=%u", g_petaNama < kJumlahAksi ? kAksi[g_petaNama].nama : "(dilepas)", guest_str(MemoryInline::Read32Slow(g_petaArea + 4)).c_str(), MemoryInline::Read32Slow(g_petaArea + 8));
+#endif
+    return g_petaArea;
+}
 static void pad_nilai(uint32_t dev) {
     const uint32_t nilai = MemoryInline::Read32Slow(dev + 28);
     if (!nilai || MemoryInline::Read32Slow(dev + 32) != 0) return;
     HostPad p;
     host_pad_get(&p);
-    auto isi = [&](int n, bool b) { MemoryInline::Write32Slow(nilai + n * 4, float_bits(b ? 1.0f : 0.0f)); };
-    isi(27, p.buttons & 0x0004);      // ZR = gas
-    isi(25, p.buttons & 0x0080);      // ZL = rem / mundur
-    isi(5, p.buttons & 0x0200);       // R = rem tangan
+    static uint32_t prev;
+    static int logged;
+    if (const uint32_t trig = p.buttons & ~prev; trig && logged < 40) { logged++; host_log("[pad] tombol 0x%04X", trig); }
+    prev = p.buttons;
+    auto pos = [](float v) { return v > 0 ? v > 1 ? 1.0f : v : 0.0f; };
+    for (uint32_t i = 0; i < kMasukan; i++) {
+        float v = 0;
+        if (i < kJumlahAksi) {
+            if (p.buttons & kAksi[i].tombol) v = 1;
+            switch (kAksi[i].stik) {
+            case S_LX_NEG: v = pos(-p.lx); break;
+            case S_LX_POS: v = pos(p.lx); break;
+            case S_RX_NEG: v = pos(-p.rx); break;
+            case S_RX_POS: v = pos(p.rx); break;
+            case S_RY_POS: v = pos(p.ry); break;
+            case S_RY_NEG: v = pos(-p.ry); break;
+            case S_RY_BAWAH: v = p.ry < -0.5f ? 1 : 0; break;
+            }
+        }
+        MemoryInline::Write32Slow(nilai + i * 4, float_bits(v));
+    }
 }

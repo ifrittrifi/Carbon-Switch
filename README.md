@@ -7,8 +7,21 @@ Acuan: Rune-Frontier, Inazuma-Switch, dan Basara2-Switch. Perender: MesaBO2-Swit
 Status: di simulasi PC jalan dari boot sampai career: alias dan save, prolog, test drive, kejaran polisi, peta wilayah,
 dan balapan bintang pertama sampai menang. NRO belum pernah dibangun; di Switch belum pernah diuji.
 
-Kontrol mengemudi (susunan 4): ZR gas, ZL rem/mundur, stik kiri setir, R rem tangan, A speedbreaker, B nitro, L kru,
-D-pad kiri/kanan gigi, atas kamera, bawah lihat belakang, + jeda, - pulihkan mobil, A+B masuk toko/balapan. Menu: X = 1, Y = 2.
+Kontrol dipasang per aksi game di `runtime/pad.inc` (tabel `kAksi`), sama untuk semua susunan kontroler; aksi yang tidak ada di tabel dilepas.
+
+| Balapan / jelajah | | Menu / garasi | |
+|---|---|---|---|
+| B | gas | B | pilih |
+| Y | rem, mundur | X | kembali |
+| Stik kiri | setir | Y | jual mobil, tambah lapisan vinil, hapus huruf |
+| R | rem tangan | Stik kanan | putar kamera mobil |
+| L | nitro | ZR | Showcase |
+| A | speedbreaker | D-pad | sorotan, penunjuk peta |
+| X | kru | L | kurangi heat, zoom |
+| Stik kanan bawah | lihat belakang | R | tambah impound strike, zoom |
+| ZR / ZL | gigi naik / turun | + | selesai, daftar cepat, keranjang |
+| - / + | pulihkan mobil / jeda | | |
+| D-pad atas / kiri / kanan | masuk toko atau balapan / peta kota / SMS | | |
 
 | Berkas | Guna |
 |---|---|
