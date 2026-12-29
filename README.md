@@ -29,7 +29,7 @@ Cheat di `config.ini` bagian `[cheat]` (kode: `runtime/curang.inc`), semua mati 
 |---|---|
 | `cash` | jumlah uang yang selalu terisi, `false` = mati |
 | `regen_nitrous`, `regen_speedbreaker`, `regen_crew` | persen dari penuh yang terisi tiap 0,1 detik, `false` = mati |
-| `all_cars_in_carlot` | `true` = semua mobil dijual di car lot, termasuk mobil lalu lintas dan polisi |
+| `all_cars_in_carlot` | `true` = semua mobil dijual di car lot, termasuk mobil lalu lintas dan polisi (tanpa trailer dan karavan) |
 | `drift_multiplier` | pengali poin drift, `1` = asli |
 | `idiot_ai` | `true` = lawan balapan lambat dan tidak memakai nitro (kru sendiri dan polisi tetap asli) |
 

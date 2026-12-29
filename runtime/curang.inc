@@ -65,14 +65,16 @@ extern "C" void __wrap_func_800298DC(CpuContext *c) { if (lawan_bodoh(c, c->gpr[
 // yang sama dipakai untuk sisanya, dengan sasis dan suara/efek dari mobil lalu lintasnya. Datanya selalu didaftarkan, supaya save
 // yang memuat mobil itu tetap bisa dibuka walau cheat dimatikan.
 constexpr uint32_t kPvehicle = 0x4A97EC8F, kKunciMobil = 0x4E580000, kFeBonus = 0xF93A05C4;
-struct MobilTambahan { const char *model, *nama; };
+// Gandengan (hanya bagian belakang, tanpa mobilnya) tidak dijual, tetapi tetap terdaftar di urutan yang sama: nomor urut dipakai
+// sebagai kunci di save, dan yang terlanjur dibeli tetap bisa dibuka.
+struct MobilTambahan { const char *model, *nama; bool gandengan = false; };
 static const MobilTambahan kMobilTambahan[] = {
-    {"SEMI", "SEMI TRUCK"}, {"TRAILERA", "TRAILER A"}, {"TRAILERB", "TRAILER B"},
+    {"SEMI", "SEMI TRUCK"}, {"TRAILERA", "TRAILER A", true}, {"TRAILERB", "TRAILER B", true},
     {"TRAFHA", "HATCHBACK"}, {"TRAFSUVA", "SUV"}, {"TRAF4DSEDB", "SEDAN B"}, {"TRAFFICCOUP", "COUPE"}, {"TRAF4DSEDA", "SEDAN A"},
-    {"TRAF4DSEDC", "SEDAN C"}, {"TRAFCAMPER", "CAMPER"}, {"TRAFCEMTR", "CEMENT TRUCK"}, {"TRAFGARB", "GARBAGE TRUCK"}, {"TRAFMINIVAN", "MINIVAN"},
+    {"TRAF4DSEDC", "SEDAN C"}, {"TRAFCAMPER", "CAMPER", true}, {"TRAFCEMTR", "CEMENT TRUCK"}, {"TRAFGARB", "GARBAGE TRUCK"}, {"TRAFMINIVAN", "MINIVAN"},
     {"TRAFNEWS", "NEWS VAN"}, {"TRAFPICKUPA", "PICKUP"}, {"TRAFSTWAG", "STATION WAGON"}, {"TRAFVANB", "VAN"}, {"TRAFTAXI", "TAXI"},
-    {"TRAFCOURT", "COURTESY CAR"}, {"TRAFAMB", "AMBULANCE"}, {"TRAILERLOG", "LOG TRAILER"}, {"TRAILERCON", "CONTAINER"},
-    {"TRAILERCRATE", "CRATE TRAILER"}, {"TRAILERCMT", "TANK TRAILER"}, {"TRAILERBOX", "BOX TRAILER"}, {"COPHELI", "HELICOPTER"},
+    {"TRAFCOURT", "COURTESY CAR"}, {"TRAFAMB", "AMBULANCE"}, {"TRAILERLOG", "LOG TRAILER", true}, {"TRAILERCON", "CONTAINER", true},
+    {"TRAILERCRATE", "CRATE TRAILER", true}, {"TRAILERCMT", "TANK TRAILER", true}, {"TRAILERBOX", "BOX TRAILER", true}, {"COPHELI", "HELICOPTER"},
     {"COPSPORT", "INTERCEPTOR"}, {"COPGHOST", "UNMARKED CAR"},
     {"COPSUVL", "POLICE SUV 2"}, {"COPGTO", "POLICE GTO"}, {"COPGTOGHOST", "UNMARKED GTO"}, {"COPSPORTGHOST", "UNMARKED Z06"},
 };
@@ -204,7 +206,7 @@ static void toko_susun(CpuContext *c) {
     }
     uint32_t tambah = 0;
     for (uint32_t i = 0; i < kJumlahTambahan; i++) {
-        if (ada.count(kMobilTambahan[i].model) || !koleksi(c, kKunciMobil + i)) continue;
+        if (kMobilTambahan[i].gandengan || ada.count(kMobilTambahan[i].model) || !koleksi(c, kKunciMobil + i)) continue;
         const uint32_t r = game(c, 0x800AF7F0, db);        // CreateNewCarRecord
         if (!r) break;
         p32(r + 4, kFeBonus); p32(r + 8, kKunciMobil + i);
