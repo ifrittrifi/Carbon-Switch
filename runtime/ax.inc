@@ -2,7 +2,9 @@
 // digantikan: tiap 3 ms __AXOutNewFrame dipanggil seperti oleh interupsi audio, lalu parameter block
 // (PB) yang disiapkannya dicampur di sini menjadi 96 sampel stereo 32 kHz. Disertakan dari guest.cpp.
 // Susunan PB SDK 2006 (288 byte): __AXServiceVPB menyalinnya utuh dari VPB + 312, isinya dari AXSetVoice*.
-// Belum ada: efek aux (gema), surround, filter low-pass, speaker Wii Remote.
+// Bus aux A: tiap frame DSP menulis kiriman gema tiap voice ke RAM dan menjumlahkan hasil callback game (SNDDRV_audiocallback) ke
+// keluaran utama. Pencampur perangkat lunak pustaka EA (suara film dan aliran lain) hanya keluar lewat jalur ini.
+// Belum ada: aux B/C (hanya dipakai menu HOME), surround, filter low-pass, speaker Wii Remote.
 
 static inline uint32_t ax_r16(const uint8_t *p) { return (p[0] << 8) | p[1]; }
 static inline int32_t ax_s16(const uint8_t *p) { return (int16_t)ax_r16(p); }
@@ -10,7 +12,7 @@ static inline uint32_t ax_r32(const uint8_t *p) { return (ax_r16(p) << 16) | ax_
 static inline void ax_w16(uint8_t *p, uint32_t v) { p[0] = v >> 8; p[1] = v; }
 static inline int32_t ax_clamp(int32_t v) { return v > 32767 ? 32767 : v < -32768 ? -32768 : v; }
 
-static void ax_voice(uint8_t *pb, int32_t *left, int32_t *right) {
+static void ax_voice(uint8_t *pb, int32_t *left, int32_t *right, int32_t (*aux)[96]) {
     const uint32_t format = ax_r16(pb + 122), loop = ax_r32(pb + 124), end = ax_r32(pb + 128);
     const bool looping = ax_r16(pb + 120), stream = ax_r16(pb + 18);
     uint32_t cur = ax_r32(pb + 132), ps = ax_r16(pb + 170);
@@ -59,6 +61,9 @@ static void ax_voice(uint8_t *pb, int32_t *left, int32_t *right) {
     };
     int32_t ve = ax_r16(pb + 116), vl = ax_r16(pb + 20), vr = ax_r16(pb + 24);
     const int32_t dve = ax_s16(pb + 118), dl = ax_s16(pb + 22), dr = ax_s16(pb + 26);
+    int32_t va[3] = {int32_t(ax_r16(pb + 28)), int32_t(ax_r16(pb + 32)), int32_t(ax_r16(pb + 56))};      // aux A: kiri, kanan, surround
+    const int32_t da[3] = {ax_s16(pb + 30), ax_s16(pb + 34), ax_s16(pb + 58)};
+    const bool kirim = aux && (va[0] | va[1] | va[2] | da[0] | da[1] | da[2]);
     auto ramp = [](int32_t &v, int32_t d) { v += d; if (v < 0) v = 0; if (v > 0xFFFF) v = 0xFFFF; };
     for (int i = 0; i < 96 && run; i++) {
         for (frac += ratio; frac >= 0x10000u; frac -= 0x10000u) { h[0] = h[1]; h[1] = h[2]; h[2] = h[3]; h[3] = next(); }
@@ -66,10 +71,12 @@ static void ax_voice(uint8_t *pb, int32_t *left, int32_t *right) {
         const int32_t e = (int32_t)(((int64_t)s * ve) >> 15);
         left[i] += (int32_t)(((int64_t)e * vl) >> 15);
         right[i] += (int32_t)(((int64_t)e * vr) >> 15);
+        if (kirim) for (int k = 0; k < 3; k++) { aux[k][i] += (int32_t)(((int64_t)e * va[k]) >> 15); ramp(va[k], da[k]); }
         ramp(ve, dve); ramp(vl, dl); ramp(vr, dr);
     }
     ax_w16(pb + 16, run);
     ax_w16(pb + 20, vl); ax_w16(pb + 24, vr); ax_w16(pb + 116, ve);
+    ax_w16(pb + 28, va[0]); ax_w16(pb + 32, va[1]); ax_w16(pb + 56, va[2]);
     ax_w16(pb + 132, cur >> 16); ax_w16(pb + 134, cur);
     ax_w16(pb + 170, ps); ax_w16(pb + 172, yn1); ax_w16(pb + 174, yn2);
     ax_w16(pb + 180, frac);
@@ -79,16 +86,40 @@ static void ax_voice(uint8_t *pb, int32_t *left, int32_t *right) {
 static bool ax_ready() { return MemoryInline::Read32Slow(kAXSiap) == 1; }   // AXInit selesai
 
 static uint32_t g_axFrames;
+static uint64_t g_axLalu;
+
+// Pencampur perangkat lunak game (SNDDRV_thread) membuat satu blok 3 ms tiap kali dibangunkan callback aux, lalu tidur di
+// antreannya. Bila blok berikutnya diminta sebelum ia tidur, blok lama terulang dan suara film melambat serta bergetar; di Wii
+// ia selalu selesai jauh sebelum interupsi berikutnya. Setelah 20 ms tetap dilanjutkan supaya suara lain tidak pernah macet.
+static bool ax_boleh(const CpuContext *c, uint64_t kini) {
+    if (MemoryInline::Read32Slow(c->gpr[13] - 6208) != 0x8052E41Cu) return true;      // __AXCallbackAuxA bukan milik pencampur itu
+    return MemoryInline::Read32Slow(kAntreCampur) || kini - g_axLalu > 20000;
+}
 
 static void ax_frame(CpuContext *c) {
     const uint64_t t0 = host_us();
     g_axFrames++;
+    g_axLalu = t0;
     ios_reply(c, kAXOutNewFrame, 0, 0);   // __AXOutNewFrame: callback game lalu sinkron VPB -> PB
-    int32_t left[96] = {}, right[96] = {};
+    int32_t left[96] = {}, right[96] = {}, aux[3][96] = {};
+    // penampung aux A: tiga giliran, masing-masing 3 x 96 sampel 32 bit (kiri, kanan, surround)
+    const uint32_t r13 = c->gpr[13], giliranTulis = MemoryInline::Read32Slow(r13 - 6256), giliranBaca = MemoryInline::Read32Slow(r13 - 6260);
+    const bool auxA = MemoryInline::Read32Slow(r13 - 6208) && giliranTulis < 3 && giliranBaca < 3;
     int active = 0;
     for (uint32_t i = 0; i < 64; i++) {
         uint8_t *pb = const_cast<uint8_t *>(guest_ptr(kAXPB + i * 288, 288));
-        if (ax_r16(pb + 16) == 1) { ax_voice(pb, left, right); active++; }
+        if (ax_r16(pb + 16) == 1) { ax_voice(pb, left, right, auxA ? aux : nullptr); active++; }
+    }
+    if (auxA) {
+        uint8_t *tulis = const_cast<uint8_t *>(guest_ptr(kAuxA + giliranTulis * 1152, 1152));
+        for (int k = 0; k < 3; k++)
+            for (int i = 0; i < 96; i++) { ax_w16(tulis + k * 384 + i * 4, uint32_t(aux[k][i]) >> 16); ax_w16(tulis + k * 384 + i * 4 + 2, aux[k][i]); }
+        const uint8_t *baca = guest_ptr(kAuxA + giliranBaca * 1152, 1152);
+        const int64_t keras = MemoryInline::Read16Slow(r13 - 6196);          // __AXAuxAVolume, 0x8000 = penuh
+        for (int i = 0; i < 96; i++) {
+            left[i] += int32_t(int32_t(ax_r32(baca + i * 4)) * keras >> 15);
+            right[i] += int32_t(int32_t(ax_r32(baca + 384 + i * 4)) * keras >> 15);
+        }
     }
     static bool heard;
     if (active && !heard) { heard = true; host_log("[suara] voice pertama berbunyi"); }

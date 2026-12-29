@@ -393,8 +393,11 @@ std::vector<uint32_t> shader_fragment(const GxPipe &p) {
                 return r.kurang(x, r.kali(r.luar(Floor, r.kali(x, r.k(1 / ls[w]))), r.k(ls[w])));
             };
             if (sw || tw) uvt = r.rangkai(lipat(sw, 0), lipat(tw, 1));
-            geser = icmd >> 20 & 1 ? r.tambah(geser, g) : g;
-            uvt = r.tambah(uvt, geser);
+            // koordinat akhir tahap ini; "tambah sebelumnya" menjumlahkan seluruh koordinat tahap sebelumnya, bukan hanya geseran indirect
+            // (bidang V film VP6 memakainya: tanpa ini komponen merah terbaca dari baris yang salah)
+            uvt = r.tambah(uvt, g);
+            if (icmd >> 20 & 1) uvt = r.tambah(geser, uvt);
+            geser = uvt;
             if (ord & 64) {
                 const V sk = r.isi(TV(skala) + 16 * s);
                 // GX memotong koordinat ke bilangan bulat; Tegra membulatkannya. Hasil indirect sering tepat di batas texel
@@ -403,6 +406,7 @@ std::vector<uint32_t> shader_fragment(const GxPipe &p) {
             }
         } else {
             geser = V{};
+            if (nind && s + 1 < ntahap && f[100 + s] >> 20 & 1) geser = r.kali(kuv, r.ambil(r.isi(TV(skala) + 16 * s), {2, 3}));
             if (ord & 64) {
                 for (const Sudah &x : sudah) if (x.kunci == (ord & 63)) tex = x.v;
                 if (!tex.id) sudah.push_back({ord & 63, tex = sampel(pt, r.kali(kuv, r.isi(TV(skala) + 16 * s, 2)))});

@@ -41,6 +41,8 @@ enum : uint32_t {
     // suara
     kAXSiap = 0x806FB398,           // __AXOutDspReady
     kAXPB = 0x80661F60,             // __AXPB: larik tetap, 64 voice x 288 byte
+    kAntreCampur = 0x806E92E0,      // snddrv + 5936: antrean tidur SNDDRV_thread
+    kAuxA = 0x8065A2A0,             // __AXBufferAuxA: 3 giliran x 3 saluran x 96 sampel 32 bit
     kAXOutNewFrame = 0x804618D0,
     kAXOutAiCallback = 0x80461B00,
     kAIDCallback = 0x806FB2F8,

@@ -43,7 +43,7 @@ static void layani(CpuContext *c, bool tidur) {
     const uint64_t now = host_us();
     // suara mengikuti pemutarnya: frame AX dibuat selama cadangan belum 100 ms (200 ms selagi memuat berkas). Satu panggilan
     // hanya satu frame, agar thread suara yang dibangunkan sempat bekerja sebelum frame berikutnya
-    const bool need_audio = ax_ready() && host_audio_level() < (now < g_muatSampai ? 6400 : 3200);
+    const bool need_audio = ax_ready() && host_audio_level() < (now < g_muatSampai ? 6400 : 3200) && ax_boleh(c, now);
     if (!g_retraceNanti) g_retraceNanti = now;
     if (now < g_retraceNanti) {
         if (need_audio) { suara_frame(c); return; }
