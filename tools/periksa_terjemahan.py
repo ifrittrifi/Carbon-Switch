@@ -3,8 +3,9 @@
   periksa_terjemahan.py <folder functions>"""
 import os, re, sys
 from collections import Counter
-hook = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "runtime", "hooks.inc")
-kait = set(re.findall(r"(?:^(?:TRACE|SKIP)\(|__wrap_func_)([0-9A-F]{8})", open(hook).read(), re.M))
+akar = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, akar)
+from daftar_hook import daftar
+kait = daftar()
 salah, ada = Counter(), set()
 for nama in os.listdir(sys.argv[1]):
     if not nama.endswith(".cpp"): continue
@@ -14,4 +15,13 @@ for nama in os.listdir(sys.argv[1]):
 for a in sorted(kait - ada): salah[a + " (tidak diterjemahkan)"] += 1
 for a, n in sorted(salah.items()): print(f"hook {a} terlewati di {n} tempat")
 if salah: sys.exit("terjemahan salah: hook di atas tidak akan bekerja")
+# penerjemah melewati fungsi yang gagal dibaca tanpa menghentikan build: laporkan namanya di sini
+peta = {l.split()[0].upper() for l in open(os.path.join(akar, "..", "carbon-map.txt")) if l.strip()}
+nama = {}
+for l in open(os.path.join(akar, "..", "carbon-simbol.txt")):
+    a, _, j, n = l.rstrip("\n").split(" ", 3)
+    if j == "F": nama.setdefault(a, n)
+hilang = sorted(peta - ada)
+print(f"fungsi di peta: {len(peta)}, diterjemahkan: {len(peta & ada)}, TERLEWAT: {len(hilang)}")
+for a in hilang[:200]: print("  terlewat", a, nama.get(a, "?"))
 print(f"terjemahan: {len(kait)} hook utuh")
