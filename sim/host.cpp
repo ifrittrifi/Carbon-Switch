@@ -167,6 +167,7 @@ static void *skrip_thread(void *path) {
         } else if (strstr(b, "dump")) { dump_mem(); host_log("[skrip] dump"); }
         else if (sscanf(b, " ai %ld", &a) == 1) { extern int g_simAi; g_simAi = int(a); }
         else if (sscanf(b, " cek %ld", &a) == 1) { extern bool g_simCek; g_simCek = a; }
+        else if (sscanf(b, " heat %ld", &a) == 1) { extern int g_simHeat; g_simHeat = int(a); }
         else if (sscanf(b, " toko %ld", &a) == 1) { extern int g_simToko; g_simToko = int(a); }
         else if (sscanf(b, " panggil %lx", &a) == 1) { extern uint32_t g_simPanggil; g_simPanggil = uint32_t(a); }
         else if (!strncmp(b, "jeda", 4)) jeda();

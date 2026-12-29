@@ -26,6 +26,7 @@ extern "C" void __wrap_func_80298A18(CpuContext *c) {
 #endif
 #ifndef __SWITCH__   // simulasi: perintah skrip "ai 1" membuat AI bawaan game menyetir mobil pemain (AIVehicleHuman::SetAiControl)
 int g_simAi;
+int g_simHeat;           // perintah skrip "heat N": pengejaran polisi di tingkat N (1-5) lewat fungsi game sendiri
 uint32_t g_simPanggil;   // perintah skrip "panggil ALAMAT": jalankan fungsi game tanpa argumen, sekali
 ASLI(80039490)
 extern "C" void func_8003B6CC(CpuContext *);
@@ -38,8 +39,21 @@ extern "C" void __wrap_func_80039490(CpuContext *c) {
         host_log("[sim] AI menyetir mobil pemain: %d", g_simAi);
     }
     __real_func_80039490(c);
+    if (g_simHeat) {
+        p32(c->gpr[13] - 16788, 0);                           // ICopMgr::mDisableCops: cerita awal karier mematikan polisi
+        static int hitung;
+        const float h = gf(ini + 540);
+        if (hitung++ % 300 == 0) host_log("[sim] heat mobil pemain %.2f, polisi di dunia %d dari %d", h, int(g32(g32(c->gpr[13] - 11780) - 76 + 140)), int(g32(g32(c->gpr[13] - 11780) - 76 + 132)));
+        if (getenv("SIM_KEBAL")) { const double f1 = c->fpr[1].d; c->fpr[1].d = 0; game(c, 0x8000E8EC, g32(c->gpr[13] - 11780) - 76); c->fpr[1].d = f1; }   // SetAllBustedTimers: tidak pernah tertangkap (mobil harus tetap jalan)
+        if (h >= 0 && h <= 10 && int(h) != g_simHeat) { const double f1 = c->fpr[1].d; c->fpr[1].d = g_simHeat; game(c, 0x80036244, ini); c->fpr[1].d = f1; }   // AIPerpVehicle::SetHeat
+    }
+    if (static int lalu; g_simHeat != lalu) { lalu = g_simHeat; if (lalu) { host_log("[sim] heat %d", lalu); ios_reply(c, 0x80259314, uint32_t(lalu), 0); } }   // Game_ForcePursuitStart
     if (const uint32_t a = g_simPanggil) { g_simPanggil = 0; host_log("[sim] panggil 0x%08X", a); ios_reply(c, a, 0, 0); }
 }
+#endif
+#ifndef __SWITCH__
+ASLI(80240EBC)
+extern "C" void __wrap_func_80240EBC(CpuContext *c) { __real_func_80240EBC(c); if (g_simHeat) c->fpr[1].d = c->fpr[1].p1 = g_simHeat; }   // GCareer::GetCareerMaxHeat (awal karier hanya 2)
 #endif
 // pemetaan kontroler per aksi (pad.inc)
 ASLI(8028BF08)
