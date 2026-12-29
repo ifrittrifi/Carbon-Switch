@@ -50,7 +50,7 @@ static bool lawan_bodoh(CpuContext *c, uint32_t aksi) { return config().ai_bodoh
 static void pelankan(CpuContext *c, void (*asli)(CpuContext *)) {
     const uint32_t ini = c->gpr[3], laju = c->gpr[4], tarik = c->gpr[5];
     asli(c);
-    if (lawan_bodoh(c, ini)) { pf(laju, gf(laju) * 0.45f); pf(tarik, gf(tarik) * 0.5f); }
+    if (lawan_bodoh(c, ini)) { pf(laju, gf(laju) * 0.35f); pf(tarik, gf(tarik) * 0.5f); }
 }
 ASLI(8002760C) ASLI(800296B0) ASLI(80029D18) ASLI(80027680) ASLI(800298DC)
 extern "C" void __wrap_func_8002760C(CpuContext *c) { pelankan(c, __real_func_8002760C); }   // AIActionRace::GetDesiredSpeedAndAccel

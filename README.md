@@ -4,8 +4,7 @@ Port Need for Speed: Carbon (Wii, USA) ke Nintendo Switch lewat rekompilasi stat
 Acuan: Rune-Frontier, Inazuma-Switch, dan Basara2-Switch. Perender: MesaBO2-Switch.
 **Repo ini harus tetap private: akan berisi kode game.**
 
-Status: di simulasi PC jalan dari boot sampai career: alias dan save, prolog, test drive, kejaran polisi, peta wilayah,
-dan balapan bintang pertama sampai menang. NRO belum pernah dibangun; di Switch belum pernah diuji.
+Status: jalan di Switch sampai balapan (24-30 fps, dibatasi CPU kode game). Di simulasi PC: career sampai balapan bintang pertama menang.
 
 Kontrol dipasang per aksi game di `runtime/pad.inc` (tabel `kAksi`), sama untuk semua susunan kontroler; aksi yang tidak ada di tabel dilepas.
 
@@ -23,6 +22,16 @@ Kontrol dipasang per aksi game di `runtime/pad.inc` (tabel `kAksi`), sama untuk 
 | R3 | ganti kamera | A | ulangi balapan, hapus SMS, hapus lapisan vinil, Territory Control, Career Controls, setelan bawaan (O di PS2) |
 | - / + | pulihkan mobil / jeda | Stik kiri | penunjuk peta kota |
 | D-pad atas / kiri / kanan | masuk toko atau balapan / peta kota / SMS | | |
+
+Cheat di `config.ini` bagian `[cheat]` (kode: `runtime/curang.inc`), semua mati secara bawaan:
+
+| Kunci | Nilai |
+|---|---|
+| `cash` | jumlah uang yang selalu terisi, `false` = mati |
+| `regen_nitrous`, `regen_speedbreaker`, `regen_crew` | persen dari penuh yang terisi tiap 0,1 detik, `false` = mati |
+| `all_cars` | `true` = semua mobil dijual di car lot, termasuk mobil lalu lintas dan polisi |
+| `drift_multiplier` | pengali poin drift, `1` = asli |
+| `idiot_ai` | `true` = lawan balapan lambat dan tidak memakai nitro (kru sendiri dan polisi tetap asli) |
 
 | Berkas | Guna |
 |---|---|
