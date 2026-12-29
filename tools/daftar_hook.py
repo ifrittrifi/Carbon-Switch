@@ -5,7 +5,7 @@ import os, re
 def daftar():
     aktif, r = [], set()
     D = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "runtime")
-    for l in [l for n in ("curang.inc", "hooks.inc") for l in open(os.path.join(D, n))]:
+    for l in [l for n in ("curang.inc", "cepat.inc", "hooks.inc") for l in open(os.path.join(D, n))]:
         s = l.strip()
         if re.match(r"#\s*if", s): aktif.append(not re.match(r"#\s*ifndef\s+__SWITCH__", s)); continue
         if re.match(r"#\s*else", s): aktif[-1] = not aktif[-1]; continue

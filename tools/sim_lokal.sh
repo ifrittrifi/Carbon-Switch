@@ -13,7 +13,7 @@ s, n = re.subn(r'union PPC_FPR \{.*?\n\};', 'struct PPC_FPR { union { uint64_t r
 assert n == 1; open(p, "w").write(s)
 PY
 fi
-cat "$D/runtime/curang.inc" "$D/runtime/hooks.inc" > "$K/kait.txt"
+cat "$D/runtime/curang.inc" "$D/runtime/cepat.inc" "$D/runtime/hooks.inc" > "$K/kait.txt"
 python3 "$D/tools/terjemah_sim.py" "$D/main.dol" "$D/carbon-map.txt" "$K/kait.txt" "$K/baru"
 for f in "$K"/baru/*.cpp; do n=$(basename "$f"); cmp -s "$f" "$K/gen/$n" || cp "$f" "$K/gen/$n"; done
 for f in "$K"/gen/*.cpp; do [ -f "$K/baru/$(basename "$f")" ] || rm -f "$f" "$K/obj/$(basename "$f" .cpp).o"; done

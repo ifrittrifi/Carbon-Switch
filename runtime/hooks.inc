@@ -69,6 +69,34 @@ ASLI(80196A74)
 SKIP(80196A74, "FEWorldViewMenuScreen::UpdateCursor", (g_petaTerlihat = g_retrace, __real_func_80196A74(c)))
 // setelan konsol: layar 16:9
 SKIP(8050E2E4, "SCGetAspectRatio", c->gpr[3] = 1)
+// Kamera layar lebar: faktor lebar bawaan game 1,27 (rasio 1,693), sehingga model 3D melebar 5% di layar 16:9. Yang tepat 4/3.
+// Bidang pemotong objek dihitung game dari matriks yang sama, jadi tepi kiri dan kanan ikut melebar.
+ASLI(8016D0B8)
+extern "C" void __wrap_func_8016D0B8(CpuContext *c) {          // __InitRenderMode
+    __real_func_8016D0B8(c);
+    const uint32_t atur = g32(c->gpr[13] - 14188);         // sImageAdj: lebar kamera, tinggi kamera, skala 2D
+    if (atur && fabsf(gf(atur) - 1.27f) < 0.001f) { pf(atur, 4.0f / 3.0f); host_log("[layar] rasio kamera 1.693 -> 1.778"); }
+}
+// Blur kecepatan (eMotionBlurEffect, cara gambar 103): salinan layar ditumpuk dua lapis dalam segi empat yang sedikit lebih kecil
+// dari layar, sehingga di tepi tersisa pita tanpa blur (di TV lama tertutup bingkai). Segi empatnya dilebarkan sampai tepi layar;
+// skala gambarnya tetap, sisanya mengulang piksel tepi. ePoly: 4 titik (x, y, z, -) lalu 4 pasang uv.
+ASLI(8016BEE4)
+extern "C" void __wrap_func_8016BEE4(CpuContext *c) {      // eViewPlatInterface::Render(ePoly, TextureInfo, cara)
+    const uint32_t p = c->gpr[4], sasaran = c->gpr[6] == 103 ? g32(c->gpr[3] + 80) : 0;
+    if (sasaran && g32(sasaran + 20) == 640 && g32(sasaran + 24) == 480) {   // bukan layar terbagi
+        for (int k = 0; k < 2; k++) {                      // k = 0: x dan u, k = 1: y dan v
+            const uint32_t b = p + 32 + 4 * k, u1 = p + 80 + 4 * k;            // titik ketiga = sudut seberang
+            const float penuh = k ? 480.0f : 640.0f, x0 = gf(p + 4 * k), x1 = gf(b), t0 = gf(p + 64 + 4 * k), t1 = gf(u1);
+            if (!(x1 > x0) || (x0 <= 0 && x1 >= penuh)) continue;
+            const float r = (t1 - t0) / (x1 - x0), n0 = std::min(x0, 0.0f), n1 = std::max(x1, penuh), s0 = t0 + (n0 - x0) * r, s1 = t1 + (n1 - x1) * r;
+            for (int i = 0; i < 4; i++) {
+                const bool jauh = k ? i >= 2 : i == 1 || i == 2;
+                pf(p + 16 * i + 4 * k, jauh ? n1 : n0); pf(p + 64 + 8 * i + 4 * k, jauh ? s1 : s0);
+            }
+        }
+    }
+    __real_func_8016BEE4(c);
+}
 // grafis
 TRACE(804A1C9C, "GXInit")
 ASLI(804A56F4)
@@ -86,88 +114,6 @@ ASLI(804A7CD0)
 SKIP(804A7CD0, "GXEndDisplayList", ([](CpuContext *x) { const uint32_t n = gx_rekam_selesai(g_dlKe, g_dlMuat); __real_func_804A7CD0(x); x->gpr[3] = n; }(c)))
 // akhir frame: aslinya berputar membaca penanda yang diisi interupsi GPU (gxsync.inc)
 SKIP(8016E5F4, "eWaitDrawDone", gx_selesai_tunggu(c))
-// Cahaya per titik: tabel susunan indeks di fungsi game hanya berisi 0,4,12,14,20,28,30 (32 dan 60 khusus). Rangka trailer
-// kotak memakai susunan 22, yang aslinya jatuh ke indeks 0 sehingga warnanya sampah memori (bug game asli). Susunan yang tidak
-// dikenal disalin ke susunan 30 (semua indeks 16 bit). Bit: 1 = koordinat, 2 = warna, 3 = normal, 4 = posisi 16 bit; 0x80 = ada
-// kepala 3 byte dan indeks warna kedua.
-static void indeks_16(uint32_t dari, uint32_t ke, uint32_t s, uint32_t n, uint32_t lebihDari, uint32_t lebihKe) {
-    const uint32_t lebar[3] = {s >> 4 & 1, s >> 3 & 1, s >> 2 & 1}, uv = s >> 1 & 1;
-    for (uint32_t i = 0; i < n; i++) {
-        for (const uint32_t l : lebar) {
-            MemoryInline::Write16Slow(ke, l ? MemoryInline::Read16Slow(dari) : MemoryInline::Read8Slow(dari));
-            dari += 1 + l; ke += 2;
-        }
-        dari += lebihDari; ke += lebihKe;
-        MemoryInline::Write16Slow(ke, uv ? MemoryInline::Read16Slow(dari) : MemoryInline::Read8Slow(dari));
-        dari += 1 + uv; ke += 2;
-    }
-}
-static void cahaya(CpuContext *c, void (*asli)(CpuContext *)) {
-    const uint32_t f = c->gpr[9], s = f & 63, n = c->gpr[10];
-    if (s & 33 || (0x50105011u >> s & 1)) return asli(c);
-    static uint32_t ruang;
-    constexpr uint32_t kMuat = 16384;
-    const uint32_t kepala = f & 0x80 ? 3 : 0, ke = kepala ? 2 : 0;
-    if (kepala + n * (8 + ke) > kMuat) return asli(c);
-    if (!ruang) ruang = game(c, 0x8029ED78, kMuat);                         // operator new[]
-    const uint32_t r8 = c->gpr[8];
-    indeks_16(r8 + kepala, ruang + kepala, s, n, kepala ? 1 + (s >> 2 & 1) : 0, ke);
-    c->gpr[8] = ruang; c->gpr[9] = (f & ~63u) | 30;
-    asli(c);
-    c->gpr[8] = r8;
-}
-// eDataRender::Render: untuk pita tanpa display list, susunan 2,8,10,20,22,26 dibaca dari byte yang salah (indeks 16 bit pada
-// alamat ganjil dibulatkan ke bawah; juga bug game asli). Selama dipanggil, pita itu diganti display list yang benar; lebar
-// indeksnya harus tetap, karena dipakai bersama pita lain di kelompoknya. Isinya hanya indeks, jadi satu salinan untuk tiap isi.
-// eStripEntry (16 byte): 0 alamat, 8 jumlah titik, 12 susunan, 13 jenis, 14 besar display list. eDataRender: 8 pita, 40 jumlah.
-static uint32_t pita_dl(CpuContext *c, uint32_t dari, uint32_t s, uint32_t n, uint8_t awal, uint32_t *besar) {
-    static std::map<std::string, uint32_t> ada;
-    std::string d(3, 0);
-    d[0] = char(awal); d[2] = char(n);
-    const uint32_t lebar[5] = {s >> 4 & 1, s >> 3 & 1, s >> 2 & 1, s >> 2 & 1, s >> 1 & 1};   // posisi, normal, warna, warna lagi, uv
-    for (uint32_t i = 0; i < n; i++)
-        for (int k = 0; k < 5; k++) {
-            for (uint32_t b = 0; b <= lebar[k]; b++) d += char(MemoryInline::Read8Slow(dari + b));
-            if (k != 2) dari += 1 + lebar[k];
-        }
-    d.resize((d.size() + 31) & ~size_t(31), 0);
-    *besar = uint32_t(d.size());
-    const auto a = ada.find(d);
-    if (a != ada.end()) return a->second;
-    const uint32_t ke = (game(c, 0x8029ED78, *besar + 31) + 31) & ~31u;
-    for (uint32_t i = 0; i < *besar; i++) MemoryInline::Write8Slow(ke + i, uint8_t(d[i]));
-    return ada[d] = ke;
-}
-ASLI(801719D4)
-extern "C" void __wrap_func_801719D4(CpuContext *c) {
-    struct Lama { uint32_t pita, alamat, susunan; };
-    static std::vector<Lama> lama;
-    const uint32_t pita = g32(c->gpr[3] + 8), jumlah = MemoryInline::Read16Slow(c->gpr[3] + 40), t0 = g32(pita + 12), jenis = t0 >> 16 & 255;
-    lama.clear();
-    if (!(t0 >> 24 & 33) && 0x04500504u >> (t0 >> 24 & 31) & 1 && (jenis == 2 || jenis == 22)) {
-        bool perlu = false;
-        for (uint32_t i = 0; i < jumlah; i++) perlu |= !(g32(pita + i * 16 + 12) >> 31);
-        const uint8_t awal = perlu ? 0x98 | (game(c, 0x8017A478, jenis, t0 >> 24 & 63) & 7) : 0;   // pita + nomor format dari vsModel
-        for (uint32_t i = 0, p = pita; i < jumlah && awal; i++, p += 16) {
-            const uint32_t t = g32(p + 12);
-            if (t >> 31) continue;
-            uint32_t besar;
-            const uint32_t dl = pita_dl(c, g32(p), t >> 24 & 63, MemoryInline::Read8Slow(p + 8), awal, &besar);
-            lama.push_back({p, g32(p), t});
-            p32(p, dl); p32(p + 12, (t & 0x7FFF0000u) | 0x80000000u | besar);
-        }
-    }
-    __real_func_801719D4(c);
-    for (const Lama &l : lama) { p32(l.pita, l.alamat); p32(l.pita + 12, l.susunan); }
-}
-ASLI(801733C8)
-extern "C" void __wrap_func_801733C8(CpuContext *c) { cahaya(c, __real_func_801733C8); }   // epCalculateSphericalHarmonicsPOS16
-ASLI(80173C44)
-extern "C" void __wrap_func_80173C44(CpuContext *c) { cahaya(c, __real_func_80173C44); }   // ..._Vinyl
-ASLI(80174568)
-extern "C" void __wrap_func_80174568(CpuContext *c) { cahaya(c, __real_func_80174568); }   // ...Diffuse
-ASLI(80174A8C)
-extern "C" void __wrap_func_80174A8C(CpuContext *c) { cahaya(c, __real_func_80174A8C); }   // ...Ambient
 // suara: chip DSP tidak ada, pencampurannya di ax.inc
 SKIP(80501C44, "__OSInitAudioSystem", (void)0)
 SKIP(8045FBAC, "__AI_SRC_INIT", (void)0)

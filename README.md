@@ -42,3 +42,11 @@ Cheat di `config.ini` bagian `[cheat]` (kode: `runtime/curang.inc`), semua mati 
 | `tools/ambil_data.sh`, `ambil_uji.py` | Termux: ekstrak RVZ, kemas data uji dari `ZDIR.BIN`/`ZZDATA*.BIN` |
 
 Workflow (semua manual): `full-build`, `no-cache-build`, `translate`.
+
+## Optimalisasi dan tampilan
+
+- `runtime/cepat.inc`: pengganti native untuk fungsi game yang paling memakan CPU (cahaya per titik, pengiriman pita ke GPU,
+  matriks, checksum, status GX). `runtime/cahaya.inc` dibuat oleh `tools/cahaya_asli.py` dari `main.dol`.
+- Di simulasi, perintah skrip `cek 1` menjalankan versi baru dan kode asli berdampingan lalu mencocokkan hasil, memori, dan byte FIFO.
+- CPU thread game pada balapan sirkuit di simulasi, jendela 45 detik yang sama: 8.725 ms menjadi 5.317 ms (-39%).
+- Rasio kamera 1,693 (bawaan game) menjadi 1,778, dan lapisan blur kecepatan dilebarkan sampai tepi layar.

@@ -273,7 +273,7 @@ sub(lps, r"(string Reg\(int idx\) => RegisterOperandName\(ops, idx\);\n)",
 # (game menunggu token selamanya, layar hitam) dan OSRestoreInterrupts tidak pernah menyela thread yang berputar.
 src = Path(sys.argv[1]) / "translator/src"
 kait = sorted(set(re.findall(r"(?:^(?:TRACE|SKIP)\(|__wrap_func_)([0-9A-F]{8})",
-                             "\n".join((Path(__file__).resolve().parent.parent / "runtime" / n).read_text() for n in ("curang.inc", "hooks.inc")), re.M)))
+                             "\n".join((Path(__file__).resolve().parent.parent / "runtime" / n).read_text() for n in ("curang.inc", "cepat.inc", "hooks.inc")), re.M)))
 if len(kait) < 30:
     sys.exit(f"patch_wc: hanya {len(kait)} hook terbaca dari hooks.inc")
 (src / "Translator.Core/Analysis/Kait.cs").write_text(
