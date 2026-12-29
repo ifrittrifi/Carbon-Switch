@@ -75,6 +75,15 @@ SKIP(8049B8E8, "DVDCancel", ([](CpuContext *x) { while (dvd_deliver(x)) {} x->gp
 // susunan kontroler bawaan: nomor 4 (stik mengemudi, kemiringan remote untuk gas dan rem); pad.inc mengirimnya dari gamepad
 ASLI(800C7360)
 SKIP(800C7360, "DALOptions::GetDefaultInt", ([](CpuContext *x) { const uint32_t id = x->gpr[4], ke = x->gpr[5]; __real_func_800C7360(x); if (id == 5033) MemoryInline::Write32Slow(ke, 3); }(c)))
+// Save membawa susunan kontrolernya sendiri. Susunan 0-2 untuk memiringkan Wii Remote: setir dibulatkan ke 10-14 tingkat, penuh di
+// 60-80% stik, dan dikurangi di laju tinggi, sehingga save dari Wii membuat setir patah-patah. Stik selalu memakai nomor 4 (lurus).
+ASLI(800B6960)
+extern "C" void __wrap_func_800B6960(CpuContext *c) {      // PlayerSettings::GetControllerAttribs; setelan di save tidak diubah
+    const uint32_t s = c->gpr[3], lama = g32(s + 32);
+    p32(s + 32, 3);
+    __real_func_800B6960(c);
+    p32(s + 32, lama);
+}
 ASLI(8028D71C)
 SKIP(8028D71C, "GameDevice::FetchValues", ([](CpuContext *x) { const uint32_t dev = x->gpr[3]; __real_func_8028D71C(x); pad_nilai(dev); curang_frame(x); }(c)))
 ASLI(8018A744)
