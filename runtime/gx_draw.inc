@@ -336,6 +336,8 @@ void susun_pipa(GxPipe &p, uint32_t vfmt, uint32_t stride) {
     spek_f(p, 115) = nind;
     if (nind) spek_f(p, 116) = bpreg[0x27];
     if (const uint32_t fs = bpreg[0xF1] >> 21 & 7) spek_f(p, 118) = fs | (bpreg[0xF1] >> 20 & 1) << 3;
+    // tekstur kedalaman (GXSetZTexture): bit 4-5 operasi, 6-7 jenis, 8-31 bias
+    if (const uint32_t zt = bpreg[0xF5] & 15; zt >> 2 & 3) spek_f(p, 118) |= (zt >> 2 & 3) << 4 | (zt & 3) << 6 | (bpreg[0xF4] & 0xFFFFFF) << 8;
     p.vfmt = vfmt;
     p.stride = stride;
     const uint32_t cm = bpreg[0x41];

@@ -97,6 +97,26 @@ extern "C" void __wrap_func_8016BEE4(CpuContext *c) {      // eViewPlatInterface
     }
     __real_func_8016BEE4(c);
 }
+// Gambar 2D menu (FERender): ukurannya dibuat untuk TV lama yang tepinya tertutup bingkai. Di layar 16:9 penuh yang terlihat
+// adalah x -144,4..786 dan y -23,7..510,5 (satuan menu), sehingga lapisan gelap penuh layar meninggalkan pita terang di tepi,
+// dan kursor ketik yang diparkir di atas layar masih kelihatan. (Bingkai hitam peta kota dibiarkan: menutupi ujung gambar peta.)
+ASLI(8016BEE0)
+extern "C" void __wrap_func_8016BEE0(CpuContext *c) {      // eViewPlatInterface::FERender(ePoly, TextureInfo, cara)
+    const uint32_t p = c->gpr[4];
+    const float x0 = gf(p), y0 = gf(p + 4), x1 = gf(p + 32), y1 = gf(p + 36), lebar = x1 - x0;
+    if (y0 == -39 && y1 == -21 && lebar == 3) return;      // kursor ketik
+    if (lebar >= 880) {
+        const float batas[2][4] = {{-145, 787, -150, 792}, {-24, 511, -30, 516}};
+        for (int k = 0; k < 2; k++) {
+            const float a = k ? y0 : x0, b = k ? y1 : x1;
+            if (k && b - a < 400) continue;
+            const float n0 = a > batas[k][0] && a < batas[k][0] + 45 ? batas[k][2] : a, n1 = b < batas[k][1] && b > batas[k][1] - 45 ? batas[k][3] : b;
+            if (n0 == a && n1 == b) continue;
+            for (int i = 0; i < 4; i++) pf(p + 16 * i + 4 * k, (k ? i >= 2 : i == 1 || i == 2) ? n1 : n0);   // teksturnya ikut meregang (paling banyak 3%)
+        }
+    }
+    __real_func_8016BEE0(c);
+}
 // grafis
 TRACE(804A1C9C, "GXInit")
 ASLI(804A56F4)

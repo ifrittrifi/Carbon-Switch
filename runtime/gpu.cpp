@@ -851,6 +851,8 @@ bool gpu_record(VkCommandBuffer cmd, unsigned slot, VkImage target, VkExtent2D e
     b.srcSubresource = b.dstSubresource = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1};
     if (dari_efb) { b.srcOffsets[0] = langsung[0]; b.srcOffsets[1] = langsung[1]; }
     else b.srcOffsets[1] = {layar.w, layar.h, 1};
+    // Diperbesar langsung dari EFB: penghalusan di baris terakhir ikut membaca baris EFB di bawah gambar (hitam), jadi satu baris dikurangi
+    if (dari_efb && int32_t(ext.height) > b.srcOffsets[1].y - b.srcOffsets[0].y) b.srcOffsets[1].y--;
     b.dstOffsets[1] = {int32_t(ext.width), int32_t(ext.height), 1};
     auto alih = [&](VkImageLayout dari, VkImageLayout ke, VkPipelineStageFlags sebelum, VkPipelineStageFlags sesudah, VkAccessFlags akses) {
         VkImageMemoryBarrier m{VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER};

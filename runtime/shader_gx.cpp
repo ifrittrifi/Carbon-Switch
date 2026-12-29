@@ -131,6 +131,7 @@ struct Rakit {
         const uint32_t p = mentah(AccessChain, penunjuk(Uniform, tuv4), {larik(true), u(0), u(uint32_t(byte / 16))});
         return mentah(Extract, tu, {mentah(Load, tuv4, {p}), uint32_t(byte / 4 % 4)});
     }
+    bool ganti_dalam = false;
     std::vector<uint32_t> selesai(bool vertex) {
         std::vector<uint32_t> o{0x07230203, 0x00010300, 0, nomor + 3, 0};
         const uint32_t tv = nomor + 1, tfn = nomor + 2;
@@ -141,6 +142,7 @@ struct Rakit {
         o.insert(o.end(), {vertex ? 0u : 4u, fungsi, 0x6E69616D, 0});
         o.insert(o.end(), antarmuka.begin(), antarmuka.end());
         if (!vertex) op(o, 16, {fungsi, 7});                         // OriginUpperLeft
+        if (ganti_dalam) op(o, 16, {fungsi, 12});                    // DepthReplacing
         o.insert(o.end(), hias.begin(), hias.end());
         o.insert(o.end(), tipe.begin(), tipe.end());
         op(o, TypeVoid, {tv});
@@ -363,6 +365,7 @@ std::vector<uint32_t> shader_fragment(const GxPipe &p) {
     static const float pecahan[8] = {255, 223, 191, 159, 128, 96, 64, 32};
     struct Sudah { uint32_t kunci; V v; };
     std::vector<Sudah> sudah;
+    V tex_akhir;
     for (uint32_t s = 0; s < ntahap; s++) {
         const uint32_t ce = f[33 + s], ae = f[49 + s], ord = f[65 + s], ks = f[81 + s], icmd = nind ? f[99 + s] & 0x1FFFFF : 0;
         const uint32_t kt = ord >> 3 & 7, pt = ord & 7, kr = ord >> 7 & 7;
@@ -406,6 +409,7 @@ std::vector<uint32_t> shader_fragment(const GxPipe &p) {
             }
         }
         tex = tex.id ? tukar(tex, ae >> 2 & 3) : r.k(1, 4);
+        tex_akhir = tex;
         ras = kr < 2 ? tukar(warna[kr], ae & 3) : r.k(0, 4);
 
         // masukan a, b, c dipotong 8 bit; d apa adanya. id 0 = nol
@@ -526,9 +530,26 @@ std::vector<uint32_t> shader_fragment(const GxPipe &p) {
         Rakit::op(r.kode, 252, {});
         Rakit::op(r.kode, 248, {terus});
     }
-    if (const uint32_t kabut = f[118]) {
-        const uint32_t fc = r.peubah(Input, r.tf[4]);
+    uint32_t fc = 0;
+    if (f[118]) {
+        fc = r.peubah(Input, r.tf[4]);
         Rakit::op(r.hias, Decorate, {fc, 11, 15});                    // BuiltIn FragCoord
+    }
+    if (const uint32_t zt = f[118] >> 4 & 3) {                       // kedalaman dari tekstur tahap TEV terakhir (1 tambah, 2 ganti)
+        const uint32_t jenis = f[118] >> 6 & 3;
+        const V t = bulat(tex_akhir.id ? tex_akhir : r.k(1, 4));
+        V z = jenis == 0 ? r.ambil(t, {3})
+            : jenis == 1 ? r.tambah(r.ambil(t, {0}), r.kali(r.ambil(t, {3}), r.k(256)))
+            : r.tambah(r.kali(r.ambil(t, {0}), r.k(65536)), r.tambah(r.kali(r.ambil(t, {1}), r.k(256)), r.ambil(t, {2})));
+        if (f[118] >> 8) z = r.tambah(z, r.k(float(f[118] >> 8)));
+        z = r.kali(z, r.k(1 / 16777215.f));
+        if (zt == 1) z = r.tambah(z, r.ambil(V{r.mentah(Load, r.tf[4], {fc}), 4}, {2}));
+        const uint32_t fd = r.peubah(Output, r.tf[1]);
+        Rakit::op(r.hias, Decorate, {fd, 11, 22});                    // BuiltIn FragDepth
+        Rakit::op(r.kode, Store, {fd, r.jepit(z, 0, 1).id});
+        r.ganti_dalam = true;
+    }
+    if (const uint32_t kabut = f[118] & 15) {
         const V z = r.ambil(V{r.mentah(Load, r.tf[4], {fc}), 4}, {2}), kb = r.isi(TV(kabutp));
         const V a = r.ambil(kb, {0}), b = r.ambil(kb, {1}), c = r.ambil(kb, {2});
         V ze = kabut & 8 ? r.kali(a, z)
