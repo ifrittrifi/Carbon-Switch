@@ -124,7 +124,7 @@ static void poke(uint32_t a, uint32_t v) {
 }
 static uint32_t tombol(const char *s) {
     static const struct { const char *n; uint32_t b; } T[] = {{"UP", 1}, {"LEFT", 2}, {"ZR", 4}, {"X", 8}, {"A", 0x10}, {"Y", 0x20}, {"B", 0x40},
-        {"ZL", 0x80}, {"R", 0x200}, {"PLUS", 0x400}, {"MINUS", 0x1000}, {"L", 0x2000}, {"DOWN", 0x4000}, {"RIGHT", 0x8000}};
+        {"ZL", 0x80}, {"R", 0x200}, {"PLUS", 0x400}, {"MINUS", 0x1000}, {"L", 0x2000}, {"DOWN", 0x4000}, {"RIGHT", 0x8000}, {"R3", 0x10000}};
     for (const auto &t : T) if (!strcmp(t.n, s)) return t.b;
     return 0;
 }

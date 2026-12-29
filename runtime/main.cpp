@@ -127,7 +127,7 @@ static void pad_publish(PadState *pad) {
         {HidNpadButton_Up, 0x0001}, {HidNpadButton_Left, 0x0002}, {HidNpadButton_ZR, 0x0004}, {HidNpadButton_X, 0x0008},
         {HidNpadButton_A, 0x0010}, {HidNpadButton_Y, 0x0020}, {HidNpadButton_B, 0x0040}, {HidNpadButton_ZL, 0x0080},
         {HidNpadButton_R, 0x0200}, {HidNpadButton_Plus, 0x0400}, {HidNpadButton_Minus, 0x1000}, {HidNpadButton_L, 0x2000},
-        {HidNpadButton_Down, 0x4000}, {HidNpadButton_Right, 0x8000}};
+        {HidNpadButton_Down, 0x4000}, {HidNpadButton_Right, 0x8000}, {HidNpadButton_StickR, 0x10000}};
     const u64 held = padGetButtons(pad);
     const HidAnalogStickState l = padGetStickPos(pad, 0), r = padGetStickPos(pad, 1);
     HostPad p{};

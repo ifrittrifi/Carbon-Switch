@@ -16,11 +16,12 @@ Kontrol dipasang per aksi game di `runtime/pad.inc` (tabel `kAksi`), sama untuk 
 | Stik kiri | setir | Y | jual mobil, tambah lapisan vinil, hapus huruf |
 | R | rem tangan | Stik kanan | putar kamera mobil |
 | L | nitro | ZR | Showcase |
-| A | speedbreaker | D-pad | sorotan, penunjuk peta |
+| A | speedbreaker | D-pad | sorotan |
 | X | kru | L | kurangi heat, zoom |
 | Stik kanan bawah | lihat belakang | R | tambah impound strike, zoom |
 | ZR / ZL | gigi naik / turun | + | selesai, daftar cepat, keranjang |
-| - / + | pulihkan mobil / jeda | | |
+| R3 | ganti kamera | A | ulangi balapan, hapus SMS, hapus lapisan vinil, Territory Control, Career Controls, setelan bawaan (O di PS2) |
+| - / + | pulihkan mobil / jeda | Stik kiri | penunjuk peta kota |
 | D-pad atas / kiri / kanan | masuk toko atau balapan / peta kota / SMS | | |
 
 | Berkas | Guna |

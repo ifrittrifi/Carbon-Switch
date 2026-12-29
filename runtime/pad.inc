@@ -39,22 +39,23 @@ static void kpad_read(CpuContext *c) {
 // diberi masukan sendiri: nama masukan pada catatan pemetaan diganti (peta_catatan), dan nilainya diisi dari gamepad sesudah
 // GameDevice::FetchValues (pad_nilai). Aksi yang tidak ada di tabel dilepas. Berlaku untuk semua susunan kontroler.
 enum : uint32_t { P_ATAS = 1, P_KIRI = 2, P_ZR = 4, P_X = 8, P_A = 0x10, P_Y = 0x20, P_B = 0x40, P_ZL = 0x80, P_R = 0x200, P_PLUS = 0x400,
-                  P_MIN = 0x1000, P_L = 0x2000, P_BAWAH = 0x4000, P_KANAN = 0x8000 };
-enum : uint8_t { S_TIDAK, S_LX_NEG, S_LX_POS, S_RX_NEG, S_RX_POS, S_RY_POS, S_RY_NEG, S_RY_BAWAH };   // S_RY_BAWAH: ditekan bila lewat setengah
+                  P_MIN = 0x1000, P_L = 0x2000, P_BAWAH = 0x4000, P_KANAN = 0x8000, P_R3 = 0x10000 };
+enum : uint8_t { S_TIDAK, S_LX_NEG, S_LX_POS, S_RX_NEG, S_RX_POS, S_RY_POS, S_RY_NEG, S_RY_BAWAH, S_PETA_ATAS, S_PETA_BAWAH, S_PETA_KIRI, S_PETA_KANAN };   // S_RY_BAWAH: ditekan bila lewat setengah; S_PETA_*: D-pad, dan stik kiri selama peta kota terbuka
 struct Aksi { const char *nama; uint32_t tombol; uint8_t stik; };
 static const Aksi kAksi[] = {
     // balapan dan jelajah bebas
     {"GAMEACTION_STEERLEFT", 0, S_LX_NEG}, {"GAMEACTION_STEERRIGHT", 0, S_LX_POS},
     {"GAMEACTION_GAS", P_B}, {"GAMEACTION_BRAKE", P_Y}, {"GAMEACTION_HANDBRAKE", P_R}, {"GAMEACTION_NOS", P_L},
-    {"GAMEACTION_GAMEBREAKER", P_A}, {"GAMEACTION_CREWDEFENSIVE", P_X}, {"CAMERAACTION_LOOKBACK", 0, S_RY_BAWAH},
+    {"GAMEACTION_GAMEBREAKER", P_A}, {"GAMEACTION_CREWDEFENSIVE", P_X}, {"CAMERAACTION_LOOKBACK", 0, S_RY_BAWAH}, {"CAMERAACTION_CHANGE", P_R3},
     {"GAMEACTION_SHIFTUP", P_ZR}, {"GAMEACTION_SHIFTDOWN", P_ZL}, {"GAMEACTION_RESET", P_MIN},
     {"HUDACTION_PAUSEREQUEST", P_PLUS}, {"HUDACTION_ENGAGE_EVENT", P_ATAS}, {"HUDACTION_PAD_LEFT", P_KIRI}, {"HUDACTION_PAD_RIGHT", P_KANAN},
     {"HUDACTION_SKIPNIS", P_PLUS | P_B},
     // menu
-    {"FRONTENDACTION_UP", P_ATAS}, {"FRONTENDACTION_DOWN", P_BAWAH}, {"FRONTENDACTION_LEFT", P_KIRI}, {"FRONTENDACTION_RIGHT", P_KANAN},
+    {"FRONTENDACTION_UP", P_ATAS, S_PETA_ATAS}, {"FRONTENDACTION_DOWN", P_BAWAH, S_PETA_BAWAH}, {"FRONTENDACTION_LEFT", P_KIRI, S_PETA_KIRI}, {"FRONTENDACTION_RIGHT", P_KANAN, S_PETA_KANAN},
     {"FRONTENDACTION_ACCEPT", P_B}, {"FRONTENDACTION_CANCEL", P_X}, {"FRONTENDACTION_START", P_PLUS},
     {"FRONTENDACTION_BUTTON1", P_ZR},                                             // Showcase (mode foto)
     {"FRONTENDACTION_BUTTON4", P_Y},                                              // jual mobil, tambah lapisan vinil
+    {"FRONTENDACTION_BUTTON5", P_A},                                              // O di PS2: ulangi balapan, hapus SMS atau lapisan vinil, dll.
     {"FRONTENDACTION_LTRIGGER", P_L}, {"FRONTENDACTION_RTRIGGER", P_R},           // kurangi heat, tambah impound strike
     {"FRONTENDACTION_RUP", 0, S_RY_POS}, {"FRONTENDACTION_RDOWN", 0, S_RY_NEG}, {"FRONTENDACTION_RLEFT", 0, S_RX_NEG}, {"FRONTENDACTION_RRIGHT", 0, S_RX_POS},
 };
@@ -63,20 +64,25 @@ static_assert(kJumlahAksi < kMasukan);     // masukan terakhir selalu 0: tempat 
 
 static bool g_petaBuka, g_petaHud;         // sedang di dalam InputMapping::InputMapping; koleksi ini berisi aksi HUD
 static uint32_t g_petaDev, g_petaArea, g_petaNama;    // catatan sementara di tumpukan game; nomor masukan untuk aksi yang sedang dibaca
-static bool g_petaEngage, g_petaTambah;                  // aksi HUD yang tidak punya catatan di versi Wii (peta kota, SMS)
+static bool g_petaGas, g_petaTambah;       // koleksi mengemudi; aksi yang tidak punya catatan di koleksi ini, dibuatkan
+static uint32_t g_petaTerlihat = ~0u;      // retrace terakhir peta kota membaca masukannya
 
 static void peta_aksi(uint32_t nama) {     // getActionIDString
     if (!g_petaBuka) return;
     const std::string n = nama ? guest_str(nama) : std::string();
     g_petaNama = kMasukan - 1;
     for (uint32_t i = 0; i < kJumlahAksi; i++) if (n == kAksi[i].nama) g_petaNama = i;
-    g_petaEngage = n == "HUDACTION_ENGAGE_EVENT";
-    g_petaTambah = n == "HUDACTION_PAD_LEFT" || n == "HUDACTION_PAD_RIGHT";
+    g_petaTambah = false;
 }
-static uint32_t peta_jumlah(uint32_t n) {
-    if (g_petaBuka && g_petaEngage && n) g_petaHud = true;    // aksi HUD hanya ada di koleksi yang memuatnya
-    return g_petaBuka && g_petaTambah && g_petaHud && !n ? 1 : n;
-}   // Attribute::GetLength
+static uint32_t peta_jumlah(uint32_t n) {   // Attribute::GetLength: jumlah catatan untuk aksi yang sedang dibaca
+    if (!g_petaBuka || g_petaNama >= kJumlahAksi) return n;
+    const std::string a = kAksi[g_petaNama].nama;
+    if (n && a == "HUDACTION_ENGAGE_EVENT") g_petaHud = true;
+    if (n && a == "GAMEACTION_GAS") g_petaGas = true;
+    // peta kota dan SMS tidak dipasang di versi Wii; sebagian susunan kontroler juga tidak memuat semua aksi mengemudi
+    if (!n) g_petaTambah = (g_petaHud && a.rfind("HUDACTION_PAD_", 0) == 0) || (g_petaGas && (a.rfind("GAMEACTION_", 0) == 0 || a.rfind("CAMERAACTION_", 0) == 0));
+    return g_petaTambah ? 1 : n;
+}
 static uint32_t peta_catatan(uint32_t asli) {   // ControllerDataRecord: +0 hash dan +4 nama masukan, +8 jenis, +12 dan +16 daerah mati
     if (!g_petaBuka) return asli;
     for (uint32_t i = 0; i < 32; i += 4) MemoryInline::Write32Slow(g_petaArea + i, g_petaTambah ? 0 : MemoryInline::Read32Slow(asli + i));
@@ -102,7 +108,12 @@ static void pad_nilai(uint32_t dev) {
         float v = 0;
         if (i < kJumlahAksi) {
             if (p.buttons & kAksi[i].tombol) v = 1;
+            const bool peta = g_retrace - g_petaTerlihat < 12;
             switch (kAksi[i].stik) {
+            case S_PETA_ATAS: if (peta) v = std::max(v, pos((p.ly - 0.2f) / 0.8f)); break;
+            case S_PETA_BAWAH: if (peta) v = std::max(v, pos((-p.ly - 0.2f) / 0.8f)); break;
+            case S_PETA_KIRI: if (peta) v = std::max(v, pos((-p.lx - 0.2f) / 0.8f)); break;
+            case S_PETA_KANAN: if (peta) v = std::max(v, pos((p.lx - 0.2f) / 0.8f)); break;
             case S_LX_NEG: v = pos(-p.lx); break;
             case S_LX_POS: v = pos(p.lx); break;
             case S_RX_NEG: v = pos(-p.rx); break;

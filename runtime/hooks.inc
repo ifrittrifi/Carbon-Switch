@@ -47,7 +47,7 @@ ASLI(8028BF08)
 SKIP(8028BF08, "InputMapping::InputMapping", ([](CpuContext *x) {
     const uint32_t sp = x->gpr[1], baru = sp - 0x80;          // tempat catatan sementara di tumpukan game
     MemoryInline::Write32Slow(baru, sp);
-    x->gpr[1] = baru; g_petaDev = x->gpr[4]; g_petaArea = baru + 0x20; g_petaBuka = true; g_petaHud = g_petaTambah = false;
+    x->gpr[1] = baru; g_petaDev = x->gpr[4]; g_petaArea = baru + 0x20; g_petaBuka = true; g_petaHud = g_petaGas = g_petaTambah = false;
     __real_func_8028BF08(x);
     g_petaBuka = false; x->gpr[1] = sp;
 }(c)))
@@ -64,6 +64,10 @@ ASLI(800C7360)
 SKIP(800C7360, "DALOptions::GetDefaultInt", ([](CpuContext *x) { const uint32_t id = x->gpr[4], ke = x->gpr[5]; __real_func_800C7360(x); if (id == 5033) MemoryInline::Write32Slow(ke, 3); }(c)))
 ASLI(8028D71C)
 SKIP(8028D71C, "GameDevice::FetchValues", ([](CpuContext *x) { const uint32_t dev = x->gpr[3]; __real_func_8028D71C(x); pad_nilai(dev); }(c)))
+ASLI(8018A744)
+SKIP(8018A744, "WorldMap::UpdateAnalogInput", (g_petaTerlihat = g_retrace, __real_func_8018A744(c)))
+ASLI(80196A74)
+SKIP(80196A74, "FEWorldViewMenuScreen::UpdateCursor", (g_petaTerlihat = g_retrace, __real_func_80196A74(c)))
 // setelan konsol: layar 16:9
 SKIP(8050E2E4, "SCGetAspectRatio", c->gpr[3] = 1)
 // grafis
