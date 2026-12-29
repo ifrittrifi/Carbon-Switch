@@ -21,7 +21,8 @@ u32 sim_spr(C *c, u32 n); void sim_mtspr(C *c, u32 n, u32 v); u64 sim_tb();
 #define MUAT(nama, T, swap, lambat) AL T nama(u32 a) { const uintptr_t b = BIAS(a); \
     if (__builtin_expect(b != 0, 1)) { T v; memcpy(&v, (void *)(b - 1 + a), sizeof v); return swap(v); } return MemoryInline::lambat(a); }
 #define SIMPAN(nama, T, swap, lambat) AL void nama(u32 a, T v) { const uintptr_t b = BIAS(a); \
-    if (__builtin_expect(b != 0, 1)) { v = swap(v); memcpy((void *)(b - 1 + a), &v, sizeof v); return; } MemoryInline::lambat(a, v); }
+    if (__builtin_expect(b != 0, 1)) { v = swap(v); memcpy((void *)(b - 1 + a), &v, sizeof v); return; } \
+    if (a == NFS_FIFO) { v = swap(v); nfs_fifo(&v, sizeof v); return; } MemoryInline::lambat(a, v); }
 MUAT(L8, u8, , Read8Slow) MUAT(L16, u16, __builtin_bswap16, Read16Slow) MUAT(L32, u32, __builtin_bswap32, Read32Slow) MUAT(L64, u64, __builtin_bswap64, Read64Slow)
 SIMPAN(S8, u8, , Write8Slow) SIMPAN(S16, u16, __builtin_bswap16, Write16Slow) SIMPAN(S32, u32, __builtin_bswap32, Write32Slow) SIMPAN(S64, u64, __builtin_bswap64, Write64Slow)
 

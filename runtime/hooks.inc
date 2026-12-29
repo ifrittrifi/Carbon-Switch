@@ -1,5 +1,4 @@
 // Fungsi SDK dan game yang diganti atau dicatat (lewat -Wl,--wrap). Nama dan alamat dari carbon-simbol.txt.
-#define ASLI(addr) extern "C" void __real_func_##addr(CpuContext *);
 TRACE(80500964, "OSExceptionInit")
 TRACE(80505F14, "__OSInterruptInit")
 TRACE(80508618, "__OSThreadInit")
@@ -63,7 +62,7 @@ SKIP(8049B8E8, "DVDCancel", ([](CpuContext *x) { while (dvd_deliver(x)) {} x->gp
 ASLI(800C7360)
 SKIP(800C7360, "DALOptions::GetDefaultInt", ([](CpuContext *x) { const uint32_t id = x->gpr[4], ke = x->gpr[5]; __real_func_800C7360(x); if (id == 5033) MemoryInline::Write32Slow(ke, 3); }(c)))
 ASLI(8028D71C)
-SKIP(8028D71C, "GameDevice::FetchValues", ([](CpuContext *x) { const uint32_t dev = x->gpr[3]; __real_func_8028D71C(x); pad_nilai(dev); }(c)))
+SKIP(8028D71C, "GameDevice::FetchValues", ([](CpuContext *x) { const uint32_t dev = x->gpr[3]; __real_func_8028D71C(x); pad_nilai(dev); curang_frame(x); }(c)))
 ASLI(8018A744)
 SKIP(8018A744, "WorldMap::UpdateAnalogInput", (g_petaTerlihat = g_retrace, __real_func_8018A744(c)))
 ASLI(80196A74)

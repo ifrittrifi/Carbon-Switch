@@ -13,7 +13,8 @@ s, n = re.subn(r'union PPC_FPR \{.*?\n\};', 'struct PPC_FPR { union { uint64_t r
 assert n == 1; open(p, "w").write(s)
 PY
 fi
-python3 "$D/tools/terjemah_sim.py" "$D/main.dol" "$D/carbon-map.txt" "$D/runtime/hooks.inc" "$K/baru"
+cat "$D/runtime/curang.inc" "$D/runtime/hooks.inc" > "$K/kait.txt"
+python3 "$D/tools/terjemah_sim.py" "$D/main.dol" "$D/carbon-map.txt" "$K/kait.txt" "$K/baru"
 for f in "$K"/baru/*.cpp; do n=$(basename "$f"); cmp -s "$f" "$K/gen/$n" || cp "$f" "$K/gen/$n"; done
 for f in "$K"/gen/*.cpp; do [ -f "$K/baru/$(basename "$f")" ] || rm -f "$f" "$K/obj/$(basename "$f" .cpp).o"; done
 F="-march=x86-64-v3 -std=gnu++17 -fno-fast-math -ffp-contract=off -fno-strict-aliasing -w -DVK_NO_PROTOTYPES -I$K/wc/runtime/include -I$D/runtime -I$D/sim -I$VK"
@@ -26,6 +27,6 @@ F="-march=x86-64-v3 -std=gnu++17 -fno-fast-math -ffp-contract=off -fno-strict-al
   done
 } > "$K/Makefile"
 make -s -j"$(nproc)" -f "$K/Makefile" all
-W=$(grep -oE '^(TRACE|SKIP)\([0-9A-F]+|__wrap_func_[0-9A-F]{8}' "$D/runtime/hooks.inc" | grep -oE '[0-9A-F]{8}$' | sort -u | sed 's/^/-Wl,--wrap=func_/' | xargs)
+W=$(grep -oE '^(TRACE|SKIP)\([0-9A-F]+|__wrap_func_[0-9A-F]{8}' "$K/kait.txt" | grep -oE '[0-9A-F]{8}$' | sort -u | sed 's/^/-Wl,--wrap=func_/' | xargs)
 clang++ -fuse-ld=lld -rdynamic -pthread $W "$K"/obj/*.o -lm -ldl -o "$K/sim"
 ls -lh "$K/sim"

@@ -11,6 +11,7 @@
 #include <cmath>
 #include <deque>
 #include <map>
+#include <set>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -94,12 +95,6 @@ void ShowRuntimeFatalPopup(std::string_view what, std::string_view details) noex
     host_guest_halt();
 }
 
-extern "C" void GX_HLE_FIFO_Write8(uint8_t v) { gx_tulis(v); }
-extern "C" void GX_HLE_FIFO_Write16(uint16_t v) { gx_tulis(uint16_t(__builtin_bswap16(v))); }
-extern "C" void GX_HLE_FIFO_Write32(uint32_t v) { gx_tulis(uint32_t(__builtin_bswap32(v))); }
-extern "C" void GX_HLE_FIFO_WriteFloat(float f) { uint32_t v; __builtin_memcpy(&v, &f, 4); GX_HLE_FIFO_Write32(v); }
-extern "C" void GX_HLE_FIFO_WriteCommand(uint8_t c, uint32_t a, uint32_t b) { GX_HLE_FIFO_Write8(c); GX_HLE_FIFO_Write32(a); GX_HLE_FIFO_Write32(b); }
-extern "C" void GX_HLE_FIFO_WriteBurst(const uint8_t *d, uint32_t n) { gx_write(d, n); }
 
 static void thread_chain(const char *who, uint32_t context, uint32_t sp);   // threads.inc
 static void ax_report();                                                     // ax.inc
@@ -156,6 +151,8 @@ void sim_tumpukan(const char *);
 #include "alarm.inc"
 #include "pad.inc"
 #include "vi.inc"
+#define ASLI(addr) extern "C" void __real_func_##addr(CpuContext *);
+#include "curang.inc"
 #include "hooks.inc"
 
 extern "C" void guest_run(void) {

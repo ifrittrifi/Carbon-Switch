@@ -394,7 +394,9 @@ std::vector<uint32_t> shader_fragment(const GxPipe &p) {
             uvt = r.tambah(uvt, geser);
             if (ord & 64) {
                 const V sk = r.isi(TV(skala) + 16 * s);
-                tex = sampel(pt, r.kali(uvt, r.bagi(r.ambil(sk, {0, 1}), r.ambil(sk, {2, 3}))));
+                // GX memotong koordinat ke bilangan bulat; Tegra membulatkannya. Hasil indirect sering tepat di batas texel
+                // (film VP6: garis tegak tiap 8 texel dan warna meleset), jadi digeser 1/32 texel ke dalam.
+                tex = sampel(pt, r.kali(r.tambah(uvt, r.k(1 / 32.f, 2)), r.bagi(r.ambil(sk, {0, 1}), r.ambil(sk, {2, 3}))));
             }
         } else {
             geser = V{};

@@ -273,7 +273,7 @@ sub(lps, r"(string Reg\(int idx\) => RegisterOperandName\(ops, idx\);\n)",
 # (game menunggu token selamanya, layar hitam) dan OSRestoreInterrupts tidak pernah menyela thread yang berputar.
 src = Path(sys.argv[1]) / "translator/src"
 kait = sorted(set(re.findall(r"(?:^(?:TRACE|SKIP)\(|__wrap_func_)([0-9A-F]{8})",
-                             (Path(__file__).resolve().parent.parent / "runtime/hooks.inc").read_text(), re.M)))
+                             "\n".join((Path(__file__).resolve().parent.parent / "runtime" / n).read_text() for n in ("curang.inc", "hooks.inc")), re.M)))
 if len(kait) < 30:
     sys.exit(f"patch_wc: hanya {len(kait)} hook terbaca dari hooks.inc")
 (src / "Translator.Core/Analysis/Kait.cs").write_text(
@@ -295,4 +295,57 @@ dsp = Path(sys.argv[1]) / "runtime/include/guest_abi/dispatch.h"
 sub(dsp, r"(?=MKW_PPC_NO_INLINE inline void InvokeIndirectJumpSlow)", 'extern "C" bool nfs_tafsir(uint32_t, CpuContext*);\n')
 sub(dsp, r"\n    ReportMissingIndirectJumpTarget\(target, cpu\);\n\}", "\n    if (nfs_tafsir(target, cpu)) return;\n    ReportMissingIndirectJumpTarget(target, cpu);\n}")
 sub(dsp, r"\n        return;\n    \}\n    ReportMissingCpuTarget\(target, cpu\);\n\}(?=\n\ninline void InvokeIndirectCpu\()", "\n        return;\n    }\n    if (nfs_tafsir(target, cpu)) return;\n    ReportMissingCpuTarget(target, cpu);\n}")
+# ---------------- FIFO grafis ----------------
+# Game menulis +-600 ribu kali per frame ke 0xCC008000 saat balapan. Bawaannya tiap tulisan melewati ColdWrite (menyimpan
+# semua register), FlatWrite*, Write*Slow, lalu wr(). Di sini nilainya langsung disalin ke penampung FIFO (host.h, gx.cpp):
+# di tempat bila alamatnya diketahui saat kompilasi, atau di awal ColdWrite bila tidak.
+sub(mem, r'extern "C" \{\n(?=[^}]*GX_HLE_FIFO_WriteBurst)', '''extern uint8_t g_gxTampung[];
+extern uint32_t g_gxIsi;
+extern "C" void gx_write(const uint8_t*, uint32_t);
+__attribute__((always_inline)) inline void nfs_fifo(const void* data, uint32_t n) {
+    const uint32_t i = g_gxIsi;
+    if (__builtin_expect(i + n < (32u << 10), 1)) { __builtin_memcpy(g_gxTampung + i, data, n); g_gxIsi = i + n; }
+    else gx_write(static_cast<const uint8_t*>(data), n);
+}
+#define NFS_FIFO 0xCC008000u
+extern "C" {
+''')
+sub(mem, r"    void GX_HLE_FIFO_WriteFloat\(float val\);\n(?:.*\n){5}(?=\})", """#define NFS_SISIP __attribute__((always_inline)) inline void
+    NFS_SISIP GX_HLE_FIFO_Write8(uint8_t v) { nfs_fifo(&v, 1); }
+    NFS_SISIP GX_HLE_FIFO_Write16(uint16_t v) { v = __builtin_bswap16(v); nfs_fifo(&v, 2); }
+    NFS_SISIP GX_HLE_FIFO_Write32(uint32_t v) { v = __builtin_bswap32(v); nfs_fifo(&v, 4); }
+    NFS_SISIP GX_HLE_FIFO_WriteFloat(float f) { uint32_t v; __builtin_memcpy(&v, &f, 4); GX_HLE_FIFO_Write32(v); }
+    NFS_SISIP GX_HLE_FIFO_WriteCommand(uint8_t c, uint32_t a, uint32_t b) {
+        uint8_t d[9]; d[0] = c; a = __builtin_bswap32(a); b = __builtin_bswap32(b);
+        __builtin_memcpy(d + 1, &a, 4); __builtin_memcpy(d + 5, &b, 4); nfs_fifo(d, 9);
+    }
+    NFS_SISIP GX_HLE_FIFO_WriteBurst(const uint8_t* data, uint32_t sizeBytes) { nfs_fifo(data, sizeBytes); }
+""")
+sub(mem, r"(MKW_PPC_COLD_PRESERVE inline void ColdWrite\(uint32_t address, Args\.\.\. args\) \{\n)    Write\(address, args\.\.\.\);\n\}", lambda m: m.group(1) + """    if constexpr (sizeof...(Args) == 1 && (std::is_integral_v<Args> && ...)) {
+        if (address == NFS_FIFO) { const auto be = MaybeByteSwap(args...); nfs_fifo(&be, sizeof be); return; }
+    }
+    Write(address, args...);
+}
+template <auto Write, typename Nilai, typename... Args>    // stfs: satu kata 32 bit
+MKW_PPC_COLD_PRESERVE inline void ColdWriteF32(uint32_t address, Nilai value, Args... args) {
+    if (address == NFS_FIFO) {
+        uint32_t be;
+        if constexpr (sizeof(Nilai) == 4) std::memcpy(&be, &value, 4); else be = ConvertPpcDoubleToSingleBits(value);
+        be = MaybeByteSwap(be); nfs_fifo(&be, 4); return;
+    }
+    Write(address, value, args...);
+}""")
+t = mem.read_text()
+t = re.sub(r"ColdWrite<(\w*Float32\w*)>", r"ColdWriteF32<\1>", t)
+n = 0
+for nama, tipe, bit in (("8", "uint8_t value", "value"), ("16", "uint16_t value", "value"), ("32", "uint32_t value", "value"),
+                        ("Float32", "double value", "ConvertPpcDoubleToSingleBits(value)"), ("Float32Native", "float value", "PpcBitCastToU32Inline(value)"),
+                        ("Float32KnownSingle", "double value", "ConvertPpcKnownSingleToSingleBits(value)"),
+                        ("Float32Shadow", "double value, float shadow", "ConvertPpcShadowedSingleToSingleBits(value, shadow)")):
+    for akhir, arg, alamat in (("", "address", "address"), ("D", "base", "FlatDispAddress<D>(base)")):
+        kepala = f"void FlatWrite{nama}{akhir}(uint32_t {arg}, {tipe}) {{\n"
+        if t.count(kepala) != 1:
+            sys.exit(f"patch_wc: FlatWrite{nama}{akhir} tidak ditemukan")
+        t = t.replace(kepala, kepala + f"    if (__builtin_constant_p({alamat}) && {alamat} == NFS_FIFO) {{ const auto be = MaybeByteSwap({bit}); nfs_fifo(&be, sizeof be); return; }}\n")
+mem.write_text(t)
 print("patch_wc: ok")
