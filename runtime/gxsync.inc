@@ -30,7 +30,11 @@ static void gx_selesai_antar(CpuContext *c) {   // isi GXFinishInterruptHandler
     ios_reply(c, MemoryInline::Read32Slow(kDrawDoneCB), 0, 0);
     ios_reply(c, kOSWakeupThread, kFinishQueue, 0);
 }
+static void sela(CpuContext *c);   // vi.inc
+// GPU bisa menahan lama (layar 60 Hz). Di Wii interupsi layar dan suara tetap menyela putaran tunggu ini; tanpa itu film, yang
+// putarannya tidak pernah tidur, kehabisan kesempatan dilayani: detak layar jatuh ke 7 per detik dan suara putus-putus.
 static void gx_selesai_tunggu(CpuContext *c) {
-    gx_draw_done();
+    const uint64_t nomor = gx_kirim();
+    while (!gx_tunggu(nomor, 1000)) sela(c);
     gx_selesai_antar(c);
 }

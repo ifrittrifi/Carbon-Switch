@@ -143,6 +143,7 @@ static void jeda() {
     g_simGeser = uint64_t(n.tv_sec) * 1000000 + n.tv_nsec / 1000 - t;
     __atomic_store_n(&g_simBeku, uint64_t(0), __ATOMIC_RELEASE);
 }
+static volatile long g_segar = 16667;
 static void *skrip_thread(void *path) {
     FILE *f = fopen(static_cast<const char *>(path), "r");
     char b[256], w[100];
@@ -162,6 +163,7 @@ static void *skrip_thread(void *path) {
                 pthread_mutex_lock(&g_potretLock); const bool beres = g_potret.empty(); pthread_mutex_unlock(&g_potretLock);
                 if (beres) break;
             }
+        } else if (sscanf(b, " segar %ld", &a) == 1) { g_segar = a; host_log("[segar] %ld", a);
         } else if (strstr(b, "dump")) { dump_mem(); host_log("[skrip] dump"); }
         else if (sscanf(b, " ai %ld", &a) == 1) { extern int g_simAi; g_simAi = int(a); }
         else if (sscanf(b, " cek %ld", &a) == 1) { extern bool g_simCek; g_simCek = a; }
@@ -234,7 +236,15 @@ int main(int argc, char **argv) {
             lalu = retrace;
             if (diam >= 3) { host_log("[sim] macet, dihentikan"); usleep(300000); break; }
         }
+        // layar Switch 60 Hz: paling banyak satu frame tiap penyegaran, selebihnya game tertahan (SIM_BEBAS=1: secepatnya;
+        // perintah skrip "segar <mikrodetik>": jarak lain, meniru GPU yang lebih lambat)
+        const uint64_t jarak = g_segar;
+        static const bool bebas = getenv("SIM_BEBAS");
+        static uint64_t segar;
+        const uint64_t kini = host_us();
+        if (!bebas && kini < segar) { usleep(useconds_t(std::min<uint64_t>(segar - kini, 1000))); continue; }
         if (!gx_take_frame(fr)) { usleep(1000); continue; }
+        segar = std::max(segar + jarak, host_us());
         frame++;
         if (gambar) { gpu_catat_shader(fr); if (frame % 300 == 0) gpu_simpan_shader(); }
         pthread_mutex_lock(&g_potretLock); const std::string nama = g_potret; pthread_mutex_unlock(&g_potretLock);

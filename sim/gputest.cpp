@@ -67,7 +67,7 @@ static void hapus_dan_tampil(bool simpan_alfa = false) {
     bp(0x49, 0); bp(0x4A, 639 | 455 << 10); bp(0x52, 1 << 14 | 1 << 11);
 }
 static void ambil(const std::string &f) {
-    gx_draw_done();
+    while (!gx_tunggu(gx_kirim(), 100000)) {}
     GxFrame fr;
     while (!gx_take_frame(fr)) usleep(500);
     printf("%s: %s, %zu perintah, %zu pipeline\n", f.c_str(), layar_gambar(&fr, f.c_str()) ? "ok" : "GAGAL", fr.perintah.size(), fr.pipa.size());

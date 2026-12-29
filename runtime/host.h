@@ -31,9 +31,10 @@ void host_pad_get(HostPad *out);
 
 
 void gx_write(const uint8_t *data, uint32_t len);         /* byte FIFO, urutan big-endian */
-/* pengurai berjalan di inti CPU sendiri: gx_flush menyerahkan sisa byte, gx_draw_done menunggu GPU tiruan */
+/* pengurai berjalan di inti CPU sendiri: gx_flush menyerahkan sisa byte, gx_tunggu menunggu GPU tiruan */
 void gx_flush(void);
-void gx_draw_done(void);
+uint64_t gx_kirim(void);
+int gx_tunggu(uint64_t nomor, uint32_t us);   /* GXDrawDone: 1 bila pengurai sudah selesai */
 void gx_rekam_mulai(void);                                /* GXBeginDisplayList .. GXEndDisplayList */
 uint32_t gx_rekam_selesai(uint32_t ke, uint32_t muat);
 /* nomor urut pada aliran FIFO: dipakai sebagai alamat ujung FIFO (gxsync.inc) */

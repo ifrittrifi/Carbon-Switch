@@ -295,11 +295,20 @@ extern "C" int gx_nomor_selesai(uint32_t nomor) {
     return ya;
 }
 // GXDrawDone: game menunggu di sini lalu memakai ulang matriks dan vertex frame ini, jadi pengurai harus selesai.
-extern "C" void gx_draw_done(void) {
-    submit();
+// Menunggu paling lama `us`, supaya pemanggil bisa melayani detak layar dan suara di sela-selanya.
+extern "C" uint64_t gx_kirim(void) { submit(); return q_sent; }
+extern "C" int gx_tunggu(uint64_t nomor, uint32_t us) {
     const uint64_t t0 = host_us();
-    wait_finished(q_sent);
+    struct timespec t;
+    clock_gettime(CLOCK_REALTIME, &t);
+    t.tv_nsec += long(us) * 1000;
+    if (t.tv_nsec >= 1000000000) { t.tv_nsec -= 1000000000; t.tv_sec++; }
+    pthread_mutex_lock(&q_lock);
+    while (q_finished < nomor && pthread_cond_timedwait(&q_done, &q_lock, &t) == 0) {}
+    const bool ya = q_finished >= nomor;
+    pthread_mutex_unlock(&q_lock);
     g_perf[PERF_GXWAIT] += host_us() - t0;
+    return ya;
 }
 extern "C" void gx_get_stats(GxStats *out) { *out = st; }
 extern "C" uint64_t gx_tunggu_layar(void) { return g_tunggu_layar; }

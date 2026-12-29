@@ -76,7 +76,6 @@ static void sela(CpuContext *c) {
     if (g_dalamSela || !(c->msr & 0x8000)) return;
     const uint64_t now = host_us();
     if (now < nanti) return;
-    nanti = now + 1000;
     if (static_cast<int32_t>(MemoryInline::Read32Slow(kReschedule)) > 0) return;
     const uint32_t thread = MemoryInline::Read32Slow(0x800000E4u);
     if (!thread || MemoryInline::Read32Slow(0x800000D4u) != thread) return;   // sedang di konteks lain
@@ -85,6 +84,9 @@ static void sela(CpuContext *c) {
     c->msr &= ~0x8000u;
     MemoryInline::Write32Slow(kReschedule, 1);
     layani(c, false);
+    // satu panggilan hanya melayani satu hal; selama masih tertinggal, kesempatan berikutnya langsung dipakai
+    const uint64_t kini = host_us();
+    nanti = kini >= g_retraceNanti || (ax_ready() && host_audio_level() < 1600) ? kini : kini + 1000;
     MemoryInline::Write32Slow(kReschedule, 0);
     g_dalamSela = false;
     if (MemoryInline::Read32Slow(kRunQueueHint)) {
