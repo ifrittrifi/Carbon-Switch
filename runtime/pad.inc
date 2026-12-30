@@ -94,6 +94,14 @@ static uint32_t peta_catatan(uint32_t asli) {   // ControllerDataRecord: +0 hash
 #endif
     return g_petaArea;
 }
+// clamp_stick (KPAD): stik Nunchuk mati di bawah 15 dan penuh mulai 71 (kp_fs_fstick_min/max), padahal secara fisik sampai sekitar 96.
+// Jadi di Wii setir sudah penuh ketika stik didorong 74%.
+static float setir_wii(const HostPad &p) {
+    constexpr float kFisik = 96, kMati = 15, kPenuh = 71;
+    const float r = std::sqrt(p.lx * p.lx + p.ly * p.ly) * kFisik;
+    if (r <= kMati) return 0;
+    return p.lx * kFisik / r * (r >= kPenuh ? 1.0f : (r - kMati) / (kPenuh - kMati));
+}
 static void pad_nilai(uint32_t dev) {
     const uint32_t nilai = MemoryInline::Read32Slow(dev + 28);
     if (!nilai || MemoryInline::Read32Slow(dev + 32) != 0) return;
@@ -114,8 +122,8 @@ static void pad_nilai(uint32_t dev) {
             case S_PETA_BAWAH: if (peta) v = std::max(v, pos((-p.ly - 0.2f) / 0.8f)); break;
             case S_PETA_KIRI: if (peta) v = std::max(v, pos((-p.lx - 0.2f) / 0.8f)); break;
             case S_PETA_KANAN: if (peta) v = std::max(v, pos((p.lx - 0.2f) / 0.8f)); break;
-            case S_LX_NEG: v = pos(-p.lx); break;
-            case S_LX_POS: v = pos(p.lx); break;
+            case S_LX_NEG: v = pos(-setir_wii(p)); break;
+            case S_LX_POS: v = pos(setir_wii(p)); break;
             case S_RX_NEG: v = pos(-p.rx); break;
             case S_RX_POS: v = pos(p.rx); break;
             case S_RY_POS: v = pos(p.ry); break;
