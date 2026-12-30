@@ -84,6 +84,11 @@ extern "C" void __wrap_func_800B6960(CpuContext *c) {      // PlayerSettings::Ge
     __real_func_800B6960(c);
     p32(s + 32, lama);
 }
+// Pilihan Configuration di menu ikut ditolak: selalu terbaca nomor 4 dan tidak bisa digeser, dengan atau tanpa save.
+ASLI(800C8268)
+extern "C" void __wrap_func_800C8268(CpuContext *c) { const uint32_t ke = c->gpr[4]; __real_func_800C8268(c); p32(ke, 3); }   // DALOptions::GetControllerConfig
+SKIP(800C98C0, "DALOptions::IncControllerConfig", c->gpr[3] = 1)
+SKIP(800C8EA4, "DALOptions::SetControllerConfig", c->gpr[3] = 1)
 ASLI(8028D71C)
 SKIP(8028D71C, "GameDevice::FetchValues", ([](CpuContext *x) { const uint32_t dev = x->gpr[3]; __real_func_8028D71C(x); pad_nilai(dev); curang_frame(x); }(c)))
 ASLI(8018A744)

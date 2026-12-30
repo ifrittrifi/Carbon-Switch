@@ -23,6 +23,9 @@ Kontrol dipasang per aksi game di `runtime/pad.inc` (tabel `kAksi`), sama untuk 
 | - / + | pulihkan mobil / jeda | Stik kiri | penunjuk peta kota |
 | D-pad atas / kiri / kanan | masuk toko atau balapan / peta kota / SMS | | |
 
+Pilihan Configuration di menu Controls dikunci ke nomor 4, dengan atau tanpa save. Kepekaan setir diatur di `config.ini`
+bagian `[controls]`: `steer_sensitivity = low` (penuh di 80% stik), `medium` (70%, bawaan), atau `high` (60%).
+
 Cheat di `config.ini` bagian `[cheat]` (kode: `runtime/curang.inc`), semua mati secara bawaan:
 
 | Kunci | Nilai |
